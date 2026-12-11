@@ -39,3 +39,7 @@ g++ cpp/src/main.cpp cpp/src/hardware.cpp cpp/src/computer.cpp cpp/src/session.c
 ## Lab 03
 - `lab-03-java`: Java port (managed memory, GC, try-with-resources) in `java/`
 - `lab-03-cpp`: C++ smart pointers in `cpp/`
+
+## Lab 04
+- `lab-04-cpp`: inheritance — abstract `BaseEquipment`, heirs `GamingPC` / `GameConsole (final)`, in `cpp/`
+- `lab-04-java`: the same hierarchy in `java/` (abstract, super(), @Override, final, copy ctor, equals/hashCode)

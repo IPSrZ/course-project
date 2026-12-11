@@ -1,9 +1,10 @@
-public abstract class BaseEquipment {
+public abstract class BaseEquipment implements Comparable<BaseEquipment> {
     private static int lastNumber = 0; // статическое поле: одно на весь клуб
 
     private final int inventoryNumber;
     private String title;
     private Zone zone;
+    private PricingPolicy pricing = new PerMinuteBilling(); // LR5: правило оплаты создаётся вместе с объектом
 
     // protected: создавать базовый класс напрямую нельзя, только наследникам
     protected BaseEquipment() {
@@ -49,6 +50,47 @@ public abstract class BaseEquipment {
     // Готовая реализация: наследники дополняют через super.describe() или заменяют
     public String describe() {
         return header() + ", тариф " + hourlyRate() + " руб/час";
+    }
+
+    // LR5: final-метод — переопределить его нельзя (компилятор запретит), поэтому
+    // версия ВСЕГДА базовая, даже у наследника. Это раннее связывание: в Java
+    // раннее связывание получают static-, private- и final-методы.
+    public final String category() {
+        return "единица оборудования";
+    }
+
+    // LR5: static-методы тоже связываются рано — по типу выражения при компиляции.
+    // Наследники СКРЫВАЮТ этот метод своей версией (hiding, а не переопределение).
+    public static String kind() {
+        return "единица оборудования (static)";
+    }
+
+    // LR5: сравнение по названию, при равенстве — по инвентарному номеру.
+    // compareTo < 0, если этот объект раньше; 0 — равны; > 0 — позже.
+    // Arrays.sort знает только о Comparable — сортировка заработала «бесплатно».
+    @Override
+    public int compareTo(BaseEquipment other) {
+        int byTitle = getTitle().compareTo(other.getTitle());
+        return byTitle != 0 ? byTitle : Integer.compare(inventoryNumber, other.inventoryNumber);
+    }
+
+    // --- LR5: конфигурирование — правило оплаты сеанса --------------------
+
+    // Статическое конфигурирование: политика создана в поле при рождении объекта.
+    // Динамическое: подмена политики в любой момент — поведение меняется.
+    public void setPricing(PricingPolicy policy) {
+        this.pricing = policy;
+    }
+
+    public String pricingName() {
+        return pricing.name();
+    }
+
+    public int chargeFor(int minutes) {
+        if (minutes < 0) {
+            throw new InvalidDurationException(minutes); // правило -> исключение
+        }
+        return pricing.sessionCost(hourlyRate(), minutes); // виртуальный тариф + политика
     }
 
     public String getTitle() {

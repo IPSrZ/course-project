@@ -1,6 +1,7 @@
-public class GamingPC extends BaseEquipment {
+public class GamingPC extends BaseEquipment implements Bookable {
     private String gpu;
     private int ramGb;
+    private String bookedBy = ""; // состояние брони: пусто = брони нет
 
     public GamingPC(String title, Zone zone, String gpu, int ramGb) {
         super(title, zone); // вызов конструктора базового класса — первой строкой
@@ -20,6 +21,35 @@ public class GamingPC extends BaseEquipment {
     @Override
     public int hourlyRate() {
         return 150;
+    }
+
+    public static String kind() {
+        return "игровой ПК (static)"; // скрывает BaseEquipment.kind()
+    }
+
+    // --- LR5: контракт Bookable --------------------------------------------
+
+    @Override
+    public void bookFor(String visitor) {
+        if (!bookedBy.isEmpty()) {
+            throw new AlreadyBookedException(getTitle(), bookedBy); // правило -> исключение
+        }
+        bookedBy = visitor;
+        System.out.println("  [бронь] " + getTitle() + " забронирована для " + visitor);
+    }
+
+    @Override
+    public void cancelBooking() {
+        if (bookedBy.isEmpty()) {
+            throw new NotBookedException(getTitle()); // правило -> исключение
+        }
+        System.out.println("  [бронь] бронь на " + getTitle() + " снята (была: " + bookedBy + ")");
+        bookedBy = "";
+    }
+
+    @Override
+    public boolean isBooked() {
+        return !bookedBy.isEmpty();
     }
 
     @Override

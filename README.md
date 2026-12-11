@@ -43,3 +43,12 @@ g++ cpp/src/main.cpp cpp/src/hardware.cpp cpp/src/computer.cpp cpp/src/session.c
 ## Lab 04
 - `lab-04-cpp`: inheritance — abstract `BaseEquipment`, heirs `GamingPC` / `GameConsole (final)`, in `cpp/`
 - `lab-04-java`: the same hierarchy in `java/` (abstract, super(), @Override, final, copy ctor, equals/hashCode)
+
+## Lab 05
+- `lab-05-cpp`: polymorphism — interface `IBookable` (I* mask), multiple inheritance,
+  early/late binding (`Category()` vs `Describe()`), `dynamic_cast`, behavior object
+  `IPricingPolicy` in `std::unique_ptr` (static + dynamic configuration), domain
+  exceptions (`ClubError : runtime_error`, `InvalidDurationError : logic_error`),
+  `noexcept` dtors/moves, in `cpp/`
+- `lab-05-java`: the same in `java/` — interface `Bookable`, `instanceof`, final method
+  for early binding, `Comparable`, own exceptions + `finally`

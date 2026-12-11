@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 
+#include "pricing.hpp"
 #include "zone.hpp"
 
 namespace cyberclub {
@@ -39,6 +40,18 @@ public:
     void RenameZone(std::string_view code);  // mutates the SHARED zone object
     void ReportToZone() const;               // passes *this to another object
 
+    // LR5: non-virtual ON PURPOSE. Heirs may hide it with their own Category():
+    // through a base pointer the BASE version runs (early binding), while the
+    // virtual Describe() runs the heir version (late binding).
+    [[nodiscard]] std::string Category() const;
+
+    // LR5: the behavior object — the billing policy. Created together with
+    // the unit (static configuration) and replaceable at any moment
+    // (dynamic configuration) via SetPricing.
+    void SetPricing(std::unique_ptr<IPricingPolicy> policy);
+    [[nodiscard]] std::string PricingName() const;
+    [[nodiscard]] int ChargeFor(int minutes) const;  // throws on negative minutes
+
     // Static members: one per class, not per object.
     [[nodiscard]] static int NextInventoryNumber();
     [[nodiscard]] static std::string NormalizeSerial(std::string_view serial);
@@ -62,6 +75,7 @@ private:
     int m_inventoryNumber;
     std::string m_title;
     std::shared_ptr<Zone> m_zone;
+    std::unique_ptr<IPricingPolicy> m_pricing;  // LR5: owns the billing rule
 };
 
 }  // namespace cyberclub

@@ -1,169 +1,147 @@
-﻿=== 1. ctor/dtor order: base first, destroyed in reverse ===
+=== 1. interface IBookable: code works through the contract ===
 [ctor] Zone created: A-1
 [ctor] BaseEquipment: inv#1 PC-01
 [ctor] GamingPC: PC-01 (GPU RTX-4060, RAM 16 GB)
--- leave the block: ~GamingPC runs first, then ~BaseEquipment --
+[ctor] Zone created: A-1
+[ctor] BaseEquipment: inv#2 Console-01
+[ctor] GameConsole: Console-01 (PlayStation 5, 2 controllers)
+  [book] PC-01 booked for Ivanov
+  [serve] booked? yes — the function knows only IBookable
+  [book] Console-01 booked for Petrov
+  [serve] booked? yes — the function knows only IBookable
+  [serve] console booked via IBookable&: yes
+  [book] booking on Console-01 cancelled (was: Petrov)
+  [serve] after cancel: no
+  -- ServeBooking never mentions GamingPC/GameConsole: --
+  -- two classes implement the contract, a third one may appear --
+[dtor] ~GameConsole: Console-01
+[dtor] ~BaseEquipment: inv#2 Console-01
+[dtor] Zone destroyed: A-1
 [dtor] ~GamingPC: PC-01
 [dtor] ~BaseEquipment: inv#1 PC-01
 [dtor] Zone destroyed: A-1
-[ctor] BaseEquipment() default: inv#2
-[ctor] GamingPC default
--- unnamed unit: default ctor chain --
-[dtor] ~GamingPC: unnamed
-[dtor] ~BaseEquipment: inv#2 unnamed
 
-=== 2. virtual dtor: destruction via base pointer ===
-[ctor] Zone created: A-2
+=== 2. multiple inheritance: BaseEquipment + IBookable ===
+[ctor] Zone created: B-1
 [ctor] BaseEquipment: inv#3 PC-02
-[ctor] GamingPC: PC-02 (GPU i5-12400, RAM 8 GB)
+[ctor] GamingPC: PC-02 (GPU RX-6600, RAM 32 GB)
+[ctor] Zone created: B-2
+[ctor] BaseEquipment: inv#4 Arcade-02
+[ctor] ArcadeMachine: Arcade-02 (40 games)
+  PC-02 [zone B-1], rate 150 rub/hour, GPU RX-6600, RAM 32 GB
+  Arcade machine "Arcade-02", 40 games, rate 80 rub/hour
+  -- ArcadeMachine has NO IBookable part: booking is not for it --
+[dtor] ~ArcadeMachine: Arcade-02
+[dtor] ~BaseEquipment: inv#4 Arcade-02
+[dtor] Zone destroyed: B-2
 [dtor] ~GamingPC: PC-02
 [dtor] ~BaseEquipment: inv#3 PC-02
-[dtor] Zone destroyed: A-2
--- without virtual, only ~BaseEquipment would run: UB, GPU/RAM leak --
-
-=== 3. polymorphic array via unique_ptr<BaseEquipment> ===
-[ctor] Zone created: B-1
-[ctor] BaseEquipment: inv#4 PC-03
-[ctor] GamingPC: PC-03 (GPU RX-6600, RAM 32 GB)
-[ctor] Zone created: B-1
-[ctor] BaseEquipment: inv#5 Console-03
-[ctor] GameConsole: Console-03 (PlayStation 5, 2 controllers)
-[ctor] Zone created: B-2
-[ctor] BaseEquipment: inv#6 Console-04
-[ctor] GameConsole: Console-04 (Xbox Series X, 4 controllers)
-  inv#4: PC-03 [zone B-1], rate 150 rub/hour, GPU RX-6600, RAM 32 GB
-  [zone B-1] got report: PC-03 [zone B-1], rate 150 rub/hour, GPU RX-6600, RAM 32 GB
-  inv#5: Console "Console-03" on PlayStation 5, 2 controllers, rate 100 rub/hour
-  [zone B-1] got report: Console "Console-03" on PlayStation 5, 2 controllers, rate 100 rub/hour
-  inv#6: Console "Console-04" on Xbox Series X, 4 controllers, rate 100 rub/hour
-  [zone B-2] got report: Console "Console-04" on Xbox Series X, 4 controllers, rate 100 rub/hour
--- leave the block: dtors run in reverse creation order --
-[dtor] ~GamingPC: PC-03
-[dtor] ~BaseEquipment: inv#4 PC-03
 [dtor] Zone destroyed: B-1
-[dtor] ~GameConsole: Console-03
-[dtor] ~BaseEquipment: inv#5 Console-03
-[dtor] Zone destroyed: B-1
-[dtor] ~GameConsole: Console-04
-[dtor] ~BaseEquipment: inv#6 Console-04
-[dtor] Zone destroyed: B-2
 
-=== 4. shallow copy: both units share ONE zone (shared_ptr) ===
+=== 3. early vs late binding ===
 [ctor] Zone created: C-1
-use_count after create: 1
-[ctor] BaseEquipment: inv#7 PC-10
-[ctor] GamingPC: PC-10 (GPU RTX-4060, RAM 16 GB)
-[ctor] BaseEquipment: inv#8 PC-11
-[ctor] GamingPC: PC-11 (GPU RTX-4070 Ti, RAM 16 GB)
-use_count with two units: 3
-  [zone] C-1 renamed to C-9
-first sees:  PC-10 [zone C-9], rate 150 rub/hour, GPU RTX-4060, RAM 16 GB
-second sees: PC-11 [zone C-9], rate 150 rub/hour, GPU RTX-4070 Ti, RAM 16 GB
--- one change affected both: that is shallow copy semantics --
-[dtor] ~GamingPC: PC-11
-[dtor] ~BaseEquipment: inv#8 PC-11
-[dtor] ~GamingPC: PC-10
-[dtor] ~BaseEquipment: inv#7 PC-10
-[dtor] Zone destroyed: C-9
+[ctor] BaseEquipment: inv#5 PC-03
+[ctor] GamingPC: PC-03 (GPU RTX-4070, RAM 16 GB)
+  item->Category(): base equipment unit   <- early binding (pointer: BaseEquipment)
+  item->Describe(): PC-03 [zone C-1], rate 150 rub/hour, GPU RTX-4070, RAM 16 GB
+    <- late binding (object: GamingPC)
+[ctor] Zone created: C-2
+[ctor] BaseEquipment: inv#6 PC-04
+[ctor] GamingPC: PC-04 (GPU RTX-4060, RAM 8 GB)
+  direct.Category(): gaming PC   <- early binding (variable: GamingPC)
+  -- Category() hides, not overrides: make it virtual if the heir --
+  -- version must run through a base pointer --
+[dtor] ~GamingPC: PC-04
+[dtor] ~BaseEquipment: inv#6 PC-04
+[dtor] Zone destroyed: C-2
+[dtor] ~GamingPC: PC-03
+[dtor] ~BaseEquipment: inv#5 PC-03
+[dtor] Zone destroyed: C-1
 
-=== 5. deep copy: copy ctor + Clone() ===
+=== 4. dynamic_cast: does the unit implement IBookable? ===
 [ctor] Zone created: D-1
-[ctor] BaseEquipment: inv#9 PC-20
-[ctor] GamingPC: PC-20 (GPU RTX-4060, RAM 16 GB)
-[ctor] Zone copy: D-1
-[ctor] BaseEquipment(copy): inv#10 PC-20
-  [zone] D-1 renamed to D-7
-original: PC-20 [zone D-1], rate 150 rub/hour, GPU RTX-4060, RAM 16 GB
-copy:     PC-20 [zone D-7], rate 150 rub/hour, GPU RTX-4060, RAM 16 GB
--- original kept zone D-1: deep copy is independent --
-[ctor] BaseEquipment: inv#11 Console-20
-[ctor] GameConsole: Console-20 (Switch 2, 2 controllers)
-[ctor] BaseEquipment(copy): inv#12 Console-20
-clone of inv#11 is inv#12: Console "Console-20" on Switch 2, 2 controllers, rate 100 rub/hour
-[dtor] ~GameConsole: Console-20
-[dtor] ~BaseEquipment: inv#12 Console-20
-[dtor] ~GameConsole: Console-20
-[dtor] ~BaseEquipment: inv#11 Console-20
-[dtor] ~GamingPC: PC-20
-[dtor] ~BaseEquipment: inv#10 PC-20
-[dtor] Zone destroyed: D-7
-[dtor] ~GamingPC: PC-20
-[dtor] ~BaseEquipment: inv#9 PC-20
+[ctor] BaseEquipment: inv#7 PC-05
+[ctor] GamingPC: PC-05 (GPU RX-7600, RAM 16 GB)
+[ctor] Zone created: D-1
+[ctor] BaseEquipment: inv#8 Console-05
+[ctor] GameConsole: Console-05 (Xbox Series X, 4 controllers)
+[ctor] Zone created: D-2
+[ctor] BaseEquipment: inv#9 Arcade-05
+[ctor] ArcadeMachine: Arcade-05 (60 games)
+  [book] PC-05 booked for Guest
+  [book] Console-05 booked for Guest
+  [book] Arcade-05: booking is not supported — on-site play only
+  -- a long if/else chain over concrete types would be a smell: --
+  -- every new heir would need edits in all such chains --
+[dtor] ~GamingPC: PC-05
+[dtor] ~BaseEquipment: inv#7 PC-05
 [dtor] Zone destroyed: D-1
+[dtor] ~GameConsole: Console-05
+[dtor] ~BaseEquipment: inv#8 Console-05
+[dtor] Zone destroyed: D-1
+[dtor] ~ArcadeMachine: Arcade-05
+[dtor] ~BaseEquipment: inv#9 Arcade-05
+[dtor] Zone destroyed: D-2
 
-=== 6. move: the zone handle is taken, not copied ===
+=== 5. configuration: the billing policy object ===
 [ctor] Zone created: E-1
-[ctor] BaseEquipment: inv#13 PC-30
-[ctor] GamingPC: PC-30 (GPU RTX-3060, RAM 12 GB)
-[ctor] BaseEquipment(move): inv#13
-moved owns: PC-30 [zone E-1], rate 150 rub/hour, GPU RTX-3060, RAM 12 GB
-[ctor] Zone created: E-2
-[ctor] BaseEquipment: inv#14 PC-31
-[ctor] GamingPC: PC-31 (GPU RX-7600, RAM 8 GB)
--- target releases its old zone (E-2) at the moment of assignment --
-[dtor] Zone destroyed: E-2
-  [assign] move into inv#13
-target owns: PC-30 [zone E-1], rate 150 rub/hour, GPU RTX-3060, RAM 12 GB
--- donor and moved are now empty shells (moved-out) --
-[dtor] ~GamingPC: PC-30
-[dtor] ~BaseEquipment: inv#13 PC-30
+[ctor] BaseEquipment: inv#10 PC-06
+[ctor] GamingPC: PC-06 (GPU RTX-4090, RAM 24 GB)
+  policy: per-minute billing
+  90 min on 150 rub/hour: 225 rub
+  policy: hourly billing (rounded up)
+  90 min on 150 rub/hour: 300 rub
+  policy: flat-rate billing
+  90 min on 150 rub/hour: 350 rub
+  -- same object, same minutes, different behavior: the policy --
+  -- object owns the rule, the unit just delegates to it --
+[dtor] ~GamingPC: PC-06
+[dtor] ~BaseEquipment: inv#10 PC-06
 [dtor] Zone destroyed: E-1
-[dtor] ~GamingPC: (moved-out)
-[dtor] ~BaseEquipment: (moved-out)
-[dtor] ~GamingPC: (moved-out)
-[dtor] ~BaseEquipment: (moved-out)
 
-=== 7. strings: concat, find, substr, compare ===
-normalized serial: RX6600XT
-model at pos 8: RTX-4060
-compare: exact match
-label: PC-01 @ GeForce RTX-4060 OC
-
-=== 8. this: self-assignment, chain, pass *this ===
+=== 6. exceptions: domain rules instead of silent refusals ===
 [ctor] Zone created: F-1
-[ctor] BaseEquipment: inv#15 PC-40
-[ctor] GamingPC: PC-40 (GPU RTX-4070, RAM 16 GB)
-[ctor] Zone created: F-2
-[ctor] BaseEquipment: inv#16 PC-41
-[ctor] GamingPC: PC-41 (GPU RTX-4070, RAM 16 GB)
-[ctor] Zone created: F-3
-[ctor] BaseEquipment: inv#17 PC-42
-[ctor] GamingPC: PC-42 (GPU RTX-4060, RAM 8 GB)
-  [assign] self-assignment ignored
-after a = a: PC-40 [zone F-1], rate 150 rub/hour, GPU RTX-4070, RAM 16 GB
-[ctor] Zone copy: F-1
-[dtor] Zone destroyed: F-2
-  [assign] copy: inv#16 <- inv#15
-[ctor] Zone copy: F-1
-[dtor] Zone destroyed: F-3
-  [assign] copy: inv#17 <- inv#16
-after c = b = a:
-  a: PC-40 [zone F-1], rate 150 rub/hour, GPU RTX-4070, RAM 16 GB
-  b: PC-40 [zone F-1], rate 150 rub/hour, GPU RTX-4070, RAM 16 GB
-  c: PC-40 [zone F-1], rate 150 rub/hour, GPU RTX-4070, RAM 16 GB
-  [zone] F-1 renamed to F-9
-  a still: PC-40 [zone F-1], rate 150 rub/hour, GPU RTX-4070, RAM 16 GB
-  b now:   PC-40 [zone F-9], rate 150 rub/hour, GPU RTX-4070, RAM 16 GB
-  [zone F-1] got report: PC-40 [zone F-1], rate 150 rub/hour, GPU RTX-4070, RAM 16 GB
-[dtor] ~GamingPC: PC-40
-[dtor] ~BaseEquipment: inv#17 PC-40
-[dtor] Zone destroyed: F-1
-[dtor] ~GamingPC: PC-40
-[dtor] ~BaseEquipment: inv#16 PC-40
+[ctor] BaseEquipment: inv#11 Console-06
+[ctor] GameConsole: Console-06 (PlayStation 5, 2 controllers)
+[ctor] Zone created: F-1
+[ctor] BaseEquipment: inv#12 PC-06
+[ctor] GamingPC: PC-06 (GPU RTX-4060, RAM 16 GB)
+  [book] Console-06 booked for Ivanov
+  [catch 1] AlreadyBookedError: already booked "Console-06" (held by Ivanov) -> Petrov goes to the waiting list
+  [book] booking on Console-06 cancelled (was: Ivanov)
+  [catch 1] NotBookedError: no booking on "Console-06" — nothing to cancel
+  [catch] std::exception (logic_error branch): invalid session duration: -30 min (must be >= 0)
+  -- stack unwinding: locals are destroyed while the exception --
+[ctor] Zone created: F-9
+[ctor] BaseEquipment: inv#13 PC-TEMP
+[ctor] GamingPC: PC-TEMP (GPU RTX-3080, RAM 10 GB)
+  [book] PC-TEMP booked for Guest
+[dtor] ~GamingPC: PC-TEMP
+[dtor] ~BaseEquipment: inv#13 PC-TEMP
 [dtor] Zone destroyed: F-9
-[dtor] ~GamingPC: PC-40
-[dtor] ~BaseEquipment: inv#15 PC-40
+  [catch] already booked "PC-TEMP" (held by Guest)
+  -- [dtor] lines above ran BEFORE the catch: unwinding done, --
+  -- the unique_ptr policy was released too (RAII, no leaks) --
+[dtor] ~GamingPC: PC-06
+[dtor] ~BaseEquipment: inv#12 PC-06
+[dtor] Zone destroyed: F-1
+[dtor] ~GameConsole: Console-06
+[dtor] ~BaseEquipment: inv#11 Console-06
 [dtor] Zone destroyed: F-1
 
-=== 9. static members: one counter for the whole club ===
-next inventory number: 18
-and next one: 19
+=== 7. noexcept moves: ownership transfer, moved-out shell ===
 [ctor] Zone created: G-1
-[ctor] BaseEquipment: inv#20 PC-50
-[ctor] GamingPC: PC-50 (GPU RTX-4090, RAM 24 GB)
-created inv#20 (counter keeps rising)
-[dtor] ~GamingPC: PC-50
-[dtor] ~BaseEquipment: inv#20 PC-50
+[ctor] BaseEquipment: inv#14 PC-07
+[ctor] GamingPC: PC-07 (GPU RTX-3080, RAM 10 GB)
+[ctor] BaseEquipment(move): inv#14
+  moved owns: PC-07 [zone G-1], rate 150 rub/hour, GPU RTX-3080, RAM 10 GB
+  [catch] ChargeFor on a moved-out unit (moved-out shell is unusable)
+  -- dtors and move operations are noexcept: an exception inside --
+  -- them during unwinding would terminate the program --
+[dtor] ~GamingPC: PC-07
+[dtor] ~BaseEquipment: inv#14 PC-07
 [dtor] Zone destroyed: G-1
+[dtor] ~GamingPC: (moved-out)
+[dtor] ~BaseEquipment: (moved-out)
 
 === done ===

@@ -1,9 +1,11 @@
 #pragma once
 
+#include <iosfwd>
 #include <memory>
 #include <string>
 #include <string_view>
 
+#include "pricing.hpp"
 #include "zone.hpp"
 
 namespace cyberclub {
@@ -34,10 +36,23 @@ public:
 
     [[nodiscard]] std::string_view Title() const;
     [[nodiscard]] int InventoryNumber() const;
+    [[nodiscard]] std::string ZoneCode() const;  // LR7: for revenue by zone
 
     void MoveToZone(std::shared_ptr<Zone> zone);
     void RenameZone(std::string_view code);  // mutates the SHARED zone object
     void ReportToZone() const;               // passes *this to another object
+
+    // LR5: non-virtual ON PURPOSE. Heirs may hide it with their own Category():
+    // through a base pointer the BASE version runs (early binding), while the
+    // virtual Describe() runs the heir version (late binding).
+    [[nodiscard]] std::string Category() const;
+
+    // LR5: the behavior object — the billing policy. Created together with
+    // the unit (static configuration) and replaceable at any moment
+    // (dynamic configuration) via SetPricing.
+    void SetPricing(std::unique_ptr<IPricingPolicy> policy);
+    [[nodiscard]] std::string PricingName() const;
+    [[nodiscard]] int ChargeFor(int minutes) const;  // throws on negative minutes
 
     // Static members: one per class, not per object.
     [[nodiscard]] static int NextInventoryNumber();
@@ -62,6 +77,14 @@ private:
     int m_inventoryNumber;
     std::string m_title;
     std::shared_ptr<Zone> m_zone;
+    std::unique_ptr<IPricingPolicy> m_pricing;  // LR5: owns the billing rule
 };
+
+// LR6: output operator for the whole hierarchy. It is a FREE function
+// (not a member: the left operand is a stream, not the unit). It is NOT
+// a friend and does not need to be: it reads nothing private — it calls
+// the public VIRTUAL Describe(), so through a BaseEquipment& it prints
+// the description of the REAL type of the object.
+std::ostream& operator<<(std::ostream& os, const BaseEquipment& unit);
 
 }  // namespace cyberclub

@@ -1,25 +1,56 @@
-# Lab 04 — C++ inheritance
+# Lab 07 — C++ containers, algorithms, lambdas (STL)
 
-Иерархия оборудования киберклуба: абстрактный `BaseEquipment` (маска `Base*`)
-и наследники `GamingPC`, `GameConsole` (`final`). Зона клуба — `Zone`.
+Продолжение ЛР 6 (ветка `lab-06-cpp`): хранение переведено на стандартные
+контейнеры, ручные циклы поиска/фильтрации заменены алгоритмами STL,
+правила передаются алгоритмам лямбда-функциями. Стандарт **C++20**.
 
-Ключевые точки:
-- чисто виртуальные методы: `HourlyRate()`, `Clone()`;
-- `protected`: метод `Header()` и protected-конструкторы/копии базы;
-- виртуальный деструктор + уничтожение через `std::unique_ptr<BaseEquipment>`;
-- поверхностная копия — общая `Zone` через `std::shared_ptr`;
-- глубокая копия — свой `Zone` (копирующий конструктор + `Clone()`);
-- правило пяти в `BaseEquipment`, правило нуля (defaulted) в наследниках;
-- `final` на `GameConsole`, `override` у всех переопределений;
-- строки: `NormalizeSerial` (конкатенация, `find`, `substr`, сравнение);
-- `this`: самоприсваивание, возврат `*this`, передача `*this` в `Zone::Report`;
-- статические члены: счётчик `m_lastNumber`, `NextInventoryNumber()`.
+Контейнеры (каждый — под свой сценарий доступа):
+
+| Контейнер | Что хранит | Почему выбран |
+|---|---|---|
+| `std::vector<std::unique_ptr<BaseEquipment>>` | фонд клуба | частый обход/доступ по позиции; в базовом типе лежат наследники ТРЁХ видов |
+| `std::list<std::string>` | лист ожидания | быстрые вставка в хвост и удаление из головы |
+| `std::map<std::string, Money>` | выручка по зонам | ключи всегда отсортированы, быстрый поиск по ключу |
+| `std::array<int, 3>` | сеансы дня | размер известен на этапе компиляции |
+| `std::span<const int>` | параметр `TotalForDurations` | «взгляд» на чужой массив без копирования, `::first(2)` — срез |
+
+Алгоритмы (условия и правила переданы лямбдами):
+`find_if` (поиск по названию и инв. номеру), `sort`/`ranges::sort`
+с проекцией, `min_element`/`max_element` (самый дешёвый/дорогой тариф),
+`any_of` (есть ли брони), `copy_if` + `transform` (карточки забронированных),
+`views::filter | views::transform` (ленивый конвейер «дорогие единицы»),
+`erase_if` (удаление единицы и длительностей, C++20), `remove` + `erase`
+(классическая идиома), `copy` (вывод в поток через `ostream_iterator`),
+`accumulate` (сумма выручки и суммарная стоимость по `std::span`).
+
+Остальные пункты задания:
+- **`std::variant` + `std::visit`** (`payment.hpp/.cpp`): оплата бывает
+  наличными, картой или списанием долга — `CashPayment`, `CardPayment`,
+  `DebtPayment`; обрабатываются обобщённой лямбдой в `std::visit`
+  с выбором ветки через `if constexpr` — то же тело лямбды служит всем
+  трём типам;
+- **захват по значению и по ссылке**: переменная меняется после создания
+  лямбд, по выводу видно разницу (`byValue() = 10`, `byRef() = 25`);
+- **захват `[this]`**: `Club::TitleMatcher()` возвращает лямбду, работающую
+  с единицами именно этого клуба;
+- **`std::function` в поле**: `Club::m_onWaitingAdded` — поведение задано
+  лямбдой в конструкторе и заменяется другой лямбдой через
+  `SetWaitingListHook` (по выводу видна смена поведения);
+- **обобщённая лямбда**: `printAll(const auto&)` обслуживает `vector<int>`,
+  `list<string>` и `vector<string>`; вторая — в `std::visit`;
+- правило работы с контейнерами: ссылка/итератор не переживает изменение
+  контейнера — `ServeNextWaitingGuest` копирует элемент ДО `pop_front`;
+- `new`/`delete` нет нигде: `unique_ptr` в контейнере уничтожает юниты сам.
 
 ## Сборка и запуск
 
 ```bash
-g++ -std=c++17 -Wall -Wextra -I include \
-  src/main.cpp src/zone.cpp src/base_equipment.cpp src/gaming_pc.cpp src/game_console.cpp \
+g++ -std=c++20 -Wall -Wextra -I include \
+  src/main.cpp src/money.cpp src/club.cpp src/payment.cpp src/zone.cpp \
+  src/base_equipment.cpp src/gaming_pc.cpp src/game_console.cpp \
+  src/arcade_machine.cpp src/pricing.cpp \
   -o app
 ./app
 ```
+
+Эталонный вывод программы — `console_output.txt` в корне репозитория.

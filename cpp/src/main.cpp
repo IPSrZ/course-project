@@ -1,136 +1,168 @@
+#include "arcade_machine.hpp"
 #include "base_equipment.hpp"
+#include "club.hpp"
 #include "game_console.hpp"
 #include "gaming_pc.hpp"
+#include "money.hpp"
+#include "payment.hpp"
 #include "zone.hpp"
 
+#include <algorithm>
+#include <array>
 #include <iostream>
+#include <iterator>
 #include <memory>
+#include <ranges>
 #include <string>
-#include <utility>
 #include <vector>
 
 int main() {
-    using cyberclub::BaseEquipment;
+    using cyberclub::ArcadeMachine;
+    using cyberclub::CardPayment;
+    using cyberclub::CashPayment;
+    using cyberclub::Club;
+    using cyberclub::DebtPayment;
     using cyberclub::GameConsole;
     using cyberclub::GamingPC;
+    using cyberclub::Money;
+    using cyberclub::Payment;
+    using cyberclub::ProcessPayment;
     using cyberclub::Zone;
 
-    std::cout << "=== 1. ctor/dtor order: base first, destroyed in reverse ===\n";
-    {
-        GamingPC pc("PC-01", std::make_shared<Zone>("A-1"), "RTX-4060", 16);
-        std::cout << "-- leave the block: ~GamingPC runs first, then ~BaseEquipment --\n";
-    }
-    {
-        GamingPC blank;  // default ctor (protected in the base, public in the heir)
-        std::cout << "-- unnamed unit: default ctor chain --\n";
+    std::cout << std::boolalpha;
+
+    // The polymorphic fund from LR4 item 12 now lives in std::vector INSIDE
+    // the club; the base element type stores heirs of THREE kinds.
+    std::cout << "=== 1. containers: vector (fund), list (waiting), map (revenue) ===\n";
+    Club club;
+    club.Add(std::make_unique<GamingPC>("PC-01", std::make_shared<Zone>("A-1"), "RTX-4060", 16));
+    club.Add(std::make_unique<GameConsole>("Console-01", std::make_shared<Zone>("A-1"),
+                                           "PlayStation 5", 2));
+    club.Add(std::make_unique<GamingPC>("PC-02", std::make_shared<Zone>("B-1"), "RX-6600", 32));
+    club.Add(std::make_unique<ArcadeMachine>("Arcade-01", std::make_shared<Zone>("B-2"), 40));
+    club.Add(std::make_unique<GameConsole>("Console-02", std::make_shared<Zone>("B-2"),
+                                           "Xbox Series X", 4));
+    std::cout << "  vector<unique_ptr<BaseEquipment>>: " << club.Count()
+              << " units of THREE types\n";
+
+    club.Book("Console-01", "Ivanov");  // ok
+    club.Book("Console-01", "Petrov");  // busy -> std::list waiting list (+hook)
+    std::cout << "  waiting list (std::list): " << club.WaitingCount() << " guest(s)\n";
+    std::cout << "  served from the front: " << club.ServeNextWaitingGuest() << "\n";
+    club.Book("Arcade-01", "Sidorov");  // not bookable at all -> refused
+
+    club.AddRevenue("A-1", Money::OfRubles(225));
+    club.AddRevenue("B-1", Money::OfRubles(150));
+    club.AddRevenue("A-1", Money::OfRubles(100));
+    std::cout << "  revenue map (std::map sorts the keys itself):\n";
+    for (const auto& [zone, amount] : club.Revenue()) {
+        std::cout << "    " << zone << " -> " << amount << "\n";
     }
 
-    std::cout << "\n=== 2. virtual dtor: destruction via base pointer ===\n";
-    {
-        std::unique_ptr<BaseEquipment> item =
-            std::make_unique<GamingPC>("PC-02", std::make_shared<Zone>("A-2"), "i5-12400", 8);
-        item.reset();  // virtual ~BaseEquipment -> ~GamingPC runs too
-        std::cout << "-- without virtual, only ~BaseEquipment would run: UB, GPU/RAM leak --\n";
-    }
+    // std::array + std::span: the array stays where it is, the club gets a view.
+    constexpr std::array dayDurations{ 60, 90, 30 };  // CTAD: std::array<int, 3>
+    const auto* pc = club.Find("PC-01");
+    std::cout << "  PC-01 for the day (array -> span): "
+              << club.TotalForDurations(*pc, dayDurations) << "\n";
+    const std::vector<int> eveningDurations{ 45, 60, 90, 120 };
+    const auto firstTwo = std::span{ eveningDurations }.first(2);  // view, no copy
+    std::cout << "  first two evening sessions (span::first): "
+              << club.TotalForDurations(*pc, firstTwo) << "\n";
 
-    std::cout << "\n=== 3. polymorphic array via unique_ptr<BaseEquipment> ===\n";
-    {
-        std::vector<std::unique_ptr<BaseEquipment>> fund;
-        fund.push_back(
-            std::make_unique<GamingPC>("PC-03", std::make_shared<Zone>("B-1"), "RX-6600", 32));
-        fund.push_back(std::make_unique<GameConsole>("Console-03", std::make_shared<Zone>("B-1"),
-                                                     "PlayStation 5", 2));
-        fund.push_back(std::make_unique<GameConsole>("Console-04", std::make_shared<Zone>("B-2"),
-                                                     "Xbox Series X", 4));
-        for (const auto& item : fund) {  // one interface for all heirs
-            std::cout << "  inv#" << item->InventoryNumber() << ": " << item->Describe() << "\n";
-            item->ReportToZone();
+    std::cout << "\n=== 2. sort and search algorithms ===\n";
+    club.SortByTitle();  // ranges::sort, the rule is a projection lambda
+    std::cout << "  after sort by title:\n";
+    club.PrintFund(std::cout);
+    const auto* cheapest = club.Cheapest();  // min_element by rate
+    std::cout << "  cheapest: " << cheapest->Title() << " ("
+              << cheapest->HourlyRate() << " rub/hour)\n";
+    const auto* priciest = club.MostExpensive();  // max_element by rate
+    std::cout << "  most expensive: " << priciest->Title() << " ("
+              << priciest->HourlyRate() << " rub/hour)\n";
+    const auto* byNumber = club.Find(3);  // find_if by inventory number
+    std::cout << "  inv#3 -> " << (byNumber != nullptr ? byNumber->Title() : "not found")
+              << "\n";
+
+    std::cout << "\n=== 3. filter, copy, transform, remove ===\n";
+    std::cout << "  any booked unit? " << club.HasBookedUnits() << "  (any_of)\n";
+    const auto bookedCards = club.BookedUnitCards();  // copy_if + transform
+    std::cout << "  booked units (copy_if + transform):\n";
+    for (const auto& card : bookedCards) {
+        std::cout << "    " << card << "\n";
+    }
+    // views::filter + views::transform: a lazy pipeline, nothing is copied.
+    std::cout << "  expensive units, rate >= 100 (views::filter | views::transform):\n";
+    for (const auto& card : club.Fund()
+             | std::views::filter([](const auto& unit) { return unit->HourlyRate() >= 100; })
+             | std::views::transform([](const auto& unit) { return unit->Describe(); })) {
+        std::cout << "    " << card << "\n";
+    }
+    std::cout << "  Arcade-01 removed: " << club.RemoveByTitle("Arcade-01")
+              << ", units left: " << club.Count() << "  (erase_if)\n";
+
+    std::vector<int> durations{ 60, 0, 90, 0, 30 };
+    durations.erase(std::remove(durations.begin(), durations.end(), 0), durations.end());
+    std::cout << "  durations without zeros (remove + erase): ";
+    std::ranges::copy(durations, std::ostream_iterator<int>(std::cout, " "));  // std::copy
+    std::cout << "\n";
+    const auto erased = std::erase_if(durations, [](int minutes) { return minutes < 60; });
+    std::cout << "  erase_if(< 60 min): removed " << erased << ", left: ";
+    std::ranges::copy(durations, std::ostream_iterator<int>(std::cout, " "));
+    std::cout << "\n";
+
+    std::cout << "\n=== 4. std::variant + std::visit: one payment, three forms ===\n";
+    Payment first = CashPayment{ Money::OfRubles(225) };
+    Payment second = CardPayment{ "4276 **** **** 0042", Money{ 350, 0 } };
+    Payment third = DebtPayment{ "Ivanov", Money{ 1102, 0 } };
+    club.AddRevenue("A-1", ProcessPayment(first));
+    club.AddRevenue("B-2", ProcessPayment(second));
+    club.AddRevenue("A-1", ProcessPayment(third));
+    std::cout << "  revenue after payments:\n";
+    for (const auto& [zone, amount] : club.Revenue()) {
+        std::cout << "    " << zone << " -> " << amount << "\n";
+    }
+    std::cout << "  total: " << club.TotalRevenue() << "\n";
+
+    std::cout << "\n=== 5. capture by value vs by reference ===\n";
+    int discount = 10;
+    const auto byValue = [discount] { return discount; };  // a COPY frozen now
+    const auto byRef = [&discount] { return discount; };   // reads the live variable
+    discount = 25;  // changed AFTER the lambdas were created
+    std::cout << "  discount: was 10, became 25\n";
+    std::cout << "  byValue(): " << byValue() << "  <- captured the old copy\n";
+    std::cout << "  byRef():   " << byRef() << "  <- sees the change\n";
+    std::cout << "  -- a by-reference lambda must not outlive the variable --\n";
+
+    std::cout << "\n=== 6. capture [this] in a class method ===\n";
+    const auto busy = club.TitleMatcher();  // the lambda carries THIS club
+    std::cout << "  TitleMatcher: \"PC-01\" present? " << busy("PC-01") << "\n";
+    std::cout << "  TitleMatcher: \"PC-99\" present? " << busy("PC-99") << "\n";
+    std::cout << "  -- [this] gives the lambda access to the club's own units --\n";
+
+    std::cout << "\n=== 7. std::function in a field: replaceable behavior ===\n";
+    club.Book("Console-01", "Sidorov");  // busy -> DEFAULT hook (a lambda in the field)
+    club.SetWaitingListHook([](std::string_view guest) {
+        std::cout << "  [sms] " << guest << ", we will call you back when a unit frees up\n";
+    });
+    club.Book("Console-01", "Fedorov");  // busy -> the NEW hook fires
+    std::cout << "  waiting list size: " << club.WaitingCount()
+              << "; the Club class did NOT change — only the lambda in the field\n";
+    std::cout << "  -- compare with the LR5 behavior object (IPricingPolicy): --\n";
+    std::cout << "  -- there an interface with 2 methods, here a single callable --\n";
+
+    std::cout << "\n=== 8. generic lambda: one lambda for different containers ===\n";
+    const auto printAll = [](const auto& container) {
+        std::cout << "   ";
+        for (const auto& item : container) {
+            std::cout << item << " | ";
         }
-        std::cout << "-- leave the block: dtors run in reverse creation order --\n";
-    }
-
-    std::cout << "\n=== 4. shallow copy: both units share ONE zone (shared_ptr) ===\n";
-    {
-        auto sharedZone = std::make_shared<Zone>("C-1");
-        std::cout << "use_count after create: " << sharedZone.use_count() << "\n";
-        GamingPC first("PC-10", sharedZone, "RTX-4060", 16);
-        GamingPC second("PC-11", sharedZone, "RTX-4070 Ti", 16);
-        std::cout << "use_count with two units: " << sharedZone.use_count() << "\n";
-        second.RenameZone("C-9");  // renames the ONE shared zone object
-        std::cout << "first sees:  " << first.Describe() << "\n";
-        std::cout << "second sees: " << second.Describe() << "\n";
-        std::cout << "-- one change affected both: that is shallow copy semantics --\n";
-    }
-
-    std::cout << "\n=== 5. deep copy: copy ctor + Clone() ===\n";
-    {
-        GamingPC original("PC-20", std::make_shared<Zone>("D-1"), "RTX-4060", 16);
-        GamingPC copy = original;  // deep: the copy owns its own zone
-        copy.RenameZone("D-7");
-        std::cout << "original: " << original.Describe() << "\n";
-        std::cout << "copy:     " << copy.Describe() << "\n";
-        std::cout << "-- original kept zone D-1: deep copy is independent --\n";
-
-        std::unique_ptr<BaseEquipment> item =
-            std::make_unique<GameConsole>("Console-20", nullptr, "Switch 2", 2);
-        std::unique_ptr<BaseEquipment> twin = item->Clone();  // right type preserved
-        std::cout << "clone of inv#" << item->InventoryNumber() << " is inv#"
-                  << twin->InventoryNumber() << ": " << twin->Describe() << "\n";
-    }
-
-    std::cout << "\n=== 6. move: the zone handle is taken, not copied ===\n";
-    {
-        GamingPC donor("PC-30", std::make_shared<Zone>("E-1"), "RTX-3060", 12);
-        GamingPC moved = std::move(donor);  // move ctor: identity + zone transferred
-        std::cout << "moved owns: " << moved.Describe() << "\n";
-        GamingPC target("PC-31", std::make_shared<Zone>("E-2"), "RX-7600", 8);
-        std::cout << "-- target releases its old zone (E-2) at the moment of assignment --\n";
-        target = std::move(moved);  // move assignment
-        std::cout << "target owns: " << target.Describe() << "\n";
-        std::cout << "-- donor and moved are now empty shells (moved-out) --\n";
-    }
-
-    std::cout << "\n=== 7. strings: concat, find, substr, compare ===\n";
-    {
-        const std::string serial = BaseEquipment::NormalizeSerial("RX-6600-XT");
-        std::cout << "normalized serial: " << serial << "\n";
-
-        const std::string gpu = "GeForce RTX-4060 OC";
-        const std::size_t pos = gpu.find("RTX");
-        if (pos != std::string::npos) {
-            std::cout << "model at pos " << pos << ": " << gpu.substr(pos, 8) << "\n";
-        }
-        if (gpu == "GeForce RTX-4060 OC") {
-            std::cout << "compare: exact match\n";
-        }
-        const std::string label = "PC-01 @ " + gpu;
-        std::cout << "label: " << label << "\n";
-    }
-
-    std::cout << "\n=== 8. this: self-assignment, chain, pass *this ===\n";
-    {
-        GamingPC a("PC-40", std::make_shared<Zone>("F-1"), "RTX-4070", 16);
-        GamingPC b("PC-41", std::make_shared<Zone>("F-2"), "RTX-4070", 16);
-        GamingPC c("PC-42", std::make_shared<Zone>("F-3"), "RTX-4060", 8);
-
-        a = a;  // self-assignment: ignored, object stays intact
-        std::cout << "after a = a: " << a.Describe() << "\n";
-
-        c = b = a;  // operator= returns *this -> chaining works
-        std::cout << "after c = b = a:\n  a: " << a.Describe() << "\n  b: " << b.Describe()
-                  << "\n  c: " << c.Describe() << "\n";
-        b.RenameZone("F-9");
-        std::cout << "  a still: " << a.Describe() << "\n  b now:   " << b.Describe() << "\n";
-        a.ReportToZone();  // *this passed to Zone::Report
-    }
-
-    std::cout << "\n=== 9. static members: one counter for the whole club ===\n";
-    {
-        std::cout << "next inventory number: " << BaseEquipment::NextInventoryNumber() << "\n";
-        std::cout << "and next one: " << BaseEquipment::NextInventoryNumber() << "\n";
-        GamingPC pc("PC-50", std::make_shared<Zone>("G-1"), "RTX-4090", 24);
-        std::cout << "created inv#" << pc.InventoryNumber() << " (counter keeps rising)\n";
-    }
+        std::cout << "\n";
+    };
+    printAll(durations);            // vector<int>
+    printAll(club.WaitingList());   // list<string>
+    printAll(bookedCards);          // vector<string>
+    std::cout << "  -- the parameter is auto: the same lambda served THREE --\n";
+    std::cout << "  -- container types (see also the visit lambda in section 4) --\n";
 
     std::cout << "\n=== done ===\n";
     return 0;

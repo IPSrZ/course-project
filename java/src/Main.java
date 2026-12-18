@@ -1,79 +1,131 @@
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public class Main {
     public static void main(String[] args) {
-        System.out.println("=== 1. Перегрузка методов: find по названию и по номеру ===");
+        System.out.println("=== 1. Контейнеры: ArrayList (фонд), LinkedList (ожидание), TreeMap (выручка) ===");
         Club club = new Club();
         club.add(new GamingPC("PC-01", new Zone("A-1"), "RTX-4060", 16));
         club.add(new GameConsole("Console-01", new Zone("A-1"), "PlayStation 5", 2, "PS5-2024-A1"));
+        club.add(new GamingPC("PC-02", new Zone("B-1"), "RX-6600", 32));
         club.add(new ArcadeMachine("Arcade-01", new Zone("B-2"), 40));
+        club.add(new GameConsole("Console-02", new Zone("B-2"), "Xbox Series X", 4, "XSX-2024-B3"));
+        System.out.println("  ArrayList<BaseEquipment>: " + club.count()
+                + " единиц ТРЁХ разных типов (базовый тип хранит наследников)");
+        club.printFund();
 
-        BaseEquipment byTitle = club.find("Console-01"); // версия find(String)
-        BaseEquipment byNumber = club.find(1);           // версия find(int)
-        BaseEquipment missing = club.find("Автомат с газировкой");
-        System.out.println("  [по названию] \"Console-01\" -> инв#" + byTitle.getInventoryNumber());
-        System.out.println("  [по номеру] 1 -> " + byNumber.getTitle());
-        System.out.println("  [не нашли] -> " + missing + " (null — нормальный результат поиска)");
-        System.out.println("  -- одно ИМЯ, два набора ПАРАМЕТРОВ: версию выбрал компилятор --");
+        // Занятая единица -> гость в LinkedList лист ожидания (аналог std::list)
+        club.book("Console-01", "Иванов");
+        club.book("Console-01", "Петров"); // занято -> в очередь
+        System.out.println("  в листе ожидания: " + club.waitingCount() + " гость(ей)");
+        System.out.println("  обслужили с фронта очереди: " + club.serveNextWaitingGuest());
 
-        System.out.println("\n=== 2. Money: методы вместо операторов (их в Java нет) ===");
-        GamingPC pc = new GamingPC("PC-02", new Zone("A-3"), "RTX-4060", 16);
-        Money session = Money.ofRubles(pc.chargeFor(90)); // 90 мин при 150 руб/час = 225
-        Money fee = new Money(50, 50);
-        System.out.println("  сеанс 90 мин: " + session);
-        Money total = session.plus(fee);                  // вместо operator+
-        System.out.println("  plus(сбор " + fee + ") -> " + total);
-        Money fourVisits = total.times(4);                // вместо operator*
-        System.out.println("  times(4 визита) -> " + fourVisits);
-        System.out.println("  session.equals(new Money(225,0)): " + session.equals(new Money(225, 0)));
-        System.out.println("  session.compareTo(total) < 0: " + (session.compareTo(total) < 0));
-        System.out.println("  -- в Java операторы не перегружаются: сложение выражается --");
-        System.out.println("  -- методом plus(), сравнение — equals/compareTo из ЛР4/ЛР5 --");
+        // TreeMap: ключи (зоны) хранятся отсортированными — аналог std::map
+        club.addRevenue("A-1", Money.ofRubles(225));
+        club.addRevenue("B-1", Money.ofRubles(150));
+        club.addRevenue("A-1", Money.ofRubles(100));
+        System.out.println("  выручка по зонам (TreeMap сортирует ключи сам): " + club.revenue());
 
-        System.out.println("\n=== 3. Пакетный доступ — ближайший аналог friend ===");
-        Money a = new Money(100, 0);
-        Money b = new Money(20, 50);
-        System.out.println("  MoneyMath.plus(" + a + ", " + b + ") = " + MoneyMath.plus(a, b));
-        System.out.println("  " + a + " + сбор " + b + ", 3 визита: "
-                + MoneyMath.receipt(a, b, 3));
-        System.out.println("  -- MoneyMath не метод Money, но читает её поля: поля --");
-        System.out.println("  -- объявлены без модификатора (доступ в пределах пакета) --");
-        System.out.println("  -- friend точечнее: доступ конкретной функции; пакетный --");
-        System.out.println("  -- доступ достаётся сразу всему пакету --");
+        // Массив T[] — аналог std::array; subList — «взгляд» без копирования, аналог std::span
+        Integer[] dayDurations = {60, 90, 30};
+        BaseEquipment pc = club.find("PC-01");
+        System.out.println("  PC-01, сеансы дня " + Arrays.toString(dayDurations) + ": "
+                + club.totalForDurations(pc, Arrays.asList(dayDurations)));
+        List<Integer> evening = new ArrayList<>(List.of(45, 60, 90, 120));
+        System.out.println("  вечерние (subList 0..2, копия НЕ создавалась): "
+                + club.totalForDurations(pc, evening.subList(0, 2)));
 
-        System.out.println("\n=== 4. Обобщённый метод <T extends Number> ===");
-        List<Integer> rates = new ArrayList<>();
-        rates.add(150);
-        rates.add(100);
-        rates.add(80);
-        System.out.println("  тарифы " + rates + " -> средний: " + Stats.average(rates));
-        List<Double> hours = new ArrayList<>();
-        hours.add(1.5);
-        hours.add(2.0);
-        hours.add(0.5);
-        System.out.println("  часы " + hours + " -> среднее: " + Stats.average(hours));
-        System.out.println("  -- один метод обслуживает разные числовые типы: ограничение --");
-        System.out.println("  -- T extends Number даёт doubleValue() внутри --");
+        System.out.println("\n=== 2. Алгоритмы: sort, min/max, find ===");
+        club.sortByTitle(); // list.sort(Comparator) — аналог std::sort
+        System.out.println("  после сортировки по названию:");
+        club.printFund();
+        BaseEquipment cheapest = club.cheapest(); // stream().min
+        System.out.println("  самый дешёвый: " + cheapest.getTitle()
+                + " (" + cheapest.hourlyRate() + " руб/час)");
+        BaseEquipment priciest = club.mostExpensive(); // stream().max
+        System.out.println("  самый дорогой: " + priciest.getTitle()
+                + " (" + priciest.hourlyRate() + " руб/час)");
+        BaseEquipment byNumber = club.find(3); // filter + findFirst — аналог find_if
+        System.out.println("  инв#3 -> " + byNumber.getTitle());
 
-        System.out.println("\n=== 5. Обобщённый класс BookingDesk<T extends BaseEquipment> ===");
-        BookingDesk<GamingPC> pcDesk =
-                new BookingDesk<>(new GamingPC("PC-03", new Zone("C-1"), "RX-7600", 16));
-        BookingDesk<GameConsole> consoleDesk = new BookingDesk<>(
-                new GameConsole("Console-03", new Zone("C-1"), "Xbox Series X", 4, "XSX-2024-C2"));
-        BookingDesk<ArcadeMachine> arcadeDesk =
-                new BookingDesk<>(new ArcadeMachine("Arcade-03", new Zone("C-2"), 60));
+        System.out.println("\n=== 3. Фильтрация, копирование, удаление ===");
+        System.out.println("  есть забронированные? " + club.hasBookedUnits()); // anyMatch
+        List<String> booked = club.bookedUnitCards(); // filter + map + toList
+        System.out.println("  забронированные (копия списка описаний):");
+        for (String card : booked) {
+            System.out.println("    " + card);
+        }
+        System.out.println("  дорогие (тариф >= 100), stream().filter:");
+        for (String card : club.expensiveCards(100)) {
+            System.out.println("    " + card);
+        }
+        List<Integer> durations = new ArrayList<>(List.of(60, 0, 90, 0, 30));
+        durations.removeIf(m -> m == 0); // аналог remove_if + erase
+        System.out.println("  длительности без нулей (removeIf): " + durations);
+        boolean removed = club.removeByTitle("Arcade-01");
+        System.out.println("  Arcade-01 удалён (removeIf): " + removed + ", осталось единиц: " + club.count());
 
-        pcDesk.tryBook("Иванов");      // Bookable реализован — бронь прошла
-        consoleDesk.tryBook("Петров"); // тот же контракт
-        arcadeDesk.tryBook("Гость");   // Bookable НЕТ — отказ (проверка instanceof)
-        System.out.println("  карточка ПК: " + pcDesk.card());
-        System.out.println("  60 мин на ПК: " + pcDesk.chargeFor(60) + " руб");
-        System.out.println("  тариф ПК < тарифа приставки? " + pcDesk.rateIsLowerThan(consoleDesk.unit()));
-        System.out.println("  тариф автомата < тарифа ПК?      " + arcadeDesk.rateIsLowerThan(pcDesk.unit()));
-        System.out.println("  -- BookingDesk<String> не соберётся: String не наследник --");
-        System.out.println("  -- BaseEquipment (ограничение обобщённого класса) --");
+        System.out.println("\n=== 4. sealed + record + switch: одна оплата, три формы ===");
+        Payment first = new CashPayment(Money.ofRubles(225));
+        Payment second = new CardPayment("4276 **** **** 0042", new Money(350, 0));
+        Payment third = new DebtPayment("Иванов", new Money(1102, 0));
+        Money got1 = PayDesk.process(first);
+        Money got2 = PayDesk.process(second);
+        Money got3 = PayDesk.process(third);
+        club.addRevenue("A-1", got1);
+        club.addRevenue("B-2", got2);
+        club.addRevenue("A-1", got3);
+        System.out.println("  выручка после оплат: " + club.revenue());
+        System.out.println("  всего: " + club.totalRevenue());
+        System.out.println("  -- switch покрыл ВСЕ варианты sealed-интерфейса, default не нужен --");
+
+        System.out.println("\n=== 5. Захват: только «эффективно финальные» переменные ===");
+        final int discount = 10;
+        java.util.function.Supplier<Integer> byValue = () -> discount;
+        // discount = 25;  // НЕ СКОМПИЛИРУЕТСЯ: переменная захвачена лямбдой,
+        //                 // компилятор требует effectively final
+        System.out.println("  лямбда захватила discount=" + byValue.get()
+                + "; изменить её после захвата нельзя (закомментированная строка)");
+        int updated = 25; // обход: НОВАЯ переменная — старая лямбда её не видит
+        java.util.function.Supplier<Integer> again = () -> updated;
+        System.out.println("  новая лямбда над updated=" + again.get()
+                + " — в Java лямбда не видит чужих изменений");
+        System.out.println("  -- в C# лямбда захватывает САМУ переменную и видит изменения; --");
+        System.out.println("  -- в Java захват по значению «эффективно финальной» --");
+
+        System.out.println("\n=== 6. Захват this: лямбда знает СВОЙ клуб ===");
+        java.util.function.Predicate<String> busy = club.titleMatcher();
+        System.out.println("  titleMatcher: \"PC-01\" занят? " + busy.test("PC-01"));
+        System.out.println("  titleMatcher: \"PC-99\" занят? " + busy.test("PC-99"));
+        System.out.println("  -- лямбда неявно захватила this и вызывает find ЭТОГО клуба --");
+
+        System.out.println("\n=== 7. Поведение в поле (Function/Consumer) — подмена ===");
+        club.book("Console-01", "Сидоров"); // занято -> старый хук (уведомление)
+        club.setWaitingListHook(guest ->
+                System.out.println("  [смс] " + guest + ", мы перезвоним, когда освободится место"));
+        club.book("Console-01", "Фёдоров"); // занято -> НОВЫЙ хук (смс)
+        System.out.println("  в листе ожидания: " + club.waitingCount()
+                + "; класс Club НЕ менялся — заменили только лямбду в поле");
+        System.out.println("  -- сравните с объектом поведения ЛР5 (PricingPolicy): там --");
+        System.out.println("  -- интерфейс с 2 методами и состоянием, здесь одна функция --");
+
+        System.out.println("\n=== 8. Обобщённой лямбды в Java нет: заменяет обобщённый метод ===");
+        List<Integer> numbers = List.of(150, 100, 80);
+        List<String> titles = List.of("PC-01", "Console-01", "PC-02");
+        printAll(numbers); // одна и та же обобщённая МЕТОД-функция
+        printAll(titles);  // для разных типов
+        System.out.println("  -- в C++ это была бы лямбда с auto; в Java — обобщённый метод --");
 
         System.out.println("\n=== done ===");
+    }
+
+    // Аналог обобщённой лямбды C++ ([](const auto& x){...}): обобщённый метод
+    private static <T> void printAll(List<T> items) {
+        System.out.print("   ");
+        for (T item : items) {
+            System.out.print(item + " | ");
+        }
+        System.out.println();
     }
 }

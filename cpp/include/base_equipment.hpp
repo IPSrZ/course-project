@@ -36,6 +36,7 @@ public:
 
     [[nodiscard]] std::string_view Title() const;
     [[nodiscard]] int InventoryNumber() const;
+    [[nodiscard]] std::string ZoneCode() const;  // LR7: for revenue by zone
 
     void MoveToZone(std::shared_ptr<Zone> zone);
     void RenameZone(std::string_view code);  // mutates the SHARED zone object

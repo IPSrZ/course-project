@@ -150,6 +150,11 @@ std::string BaseEquipment::Header() const {
     return m_title + " [zone " + (m_zone ? m_zone->code() : "-") + "]";
 }
 
+// LR7: the zone code of the unit — for the revenue-by-zone map.
+std::string BaseEquipment::ZoneCode() const {
+    return m_zone ? m_zone->code() : std::string{};
+}
+
 // LR6: the free operator<< for the hierarchy. The virtual call inside picks
 // the Describe() of the REAL type: GamingPC, GameConsole or ArcadeMachine.
 std::ostream& operator<<(std::ostream& os, const BaseEquipment& unit) {

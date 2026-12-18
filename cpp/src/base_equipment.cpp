@@ -150,4 +150,11 @@ std::string BaseEquipment::Header() const {
     return m_title + " [zone " + (m_zone ? m_zone->code() : "-") + "]";
 }
 
+// LR6: the free operator<< for the hierarchy. The virtual call inside picks
+// the Describe() of the REAL type: GamingPC, GameConsole or ArcadeMachine.
+std::ostream& operator<<(std::ostream& os, const BaseEquipment& unit) {
+    os << unit.Describe();
+    return os;  // returning the stream enables chaining: cout << a << b
+}
+
 }  // namespace cyberclub

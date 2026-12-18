@@ -1,200 +1,139 @@
 #include "arcade_machine.hpp"
 #include "base_equipment.hpp"
-#include "bookable.hpp"
-#include "club_exceptions.hpp"
+#include "booking_desk.hpp"
+#include "club.hpp"
 #include "game_console.hpp"
 #include "gaming_pc.hpp"
-#include "pricing.hpp"
+#include "money.hpp"
+#include "total_charge.hpp"
 #include "zone.hpp"
 
 #include <iostream>
 #include <memory>
-#include <stdexcept>
 #include <string>
-#include <utility>
-#include <vector>
-
-namespace {
-
-using cyberclub::BaseEquipment;
-using cyberclub::IBookable;
-
-// LR5 item 2: the function works through the INTERFACE ONLY. It does not know
-// GamingPC or GameConsole — any future bookable class would fit unchanged.
-void ServeBooking(IBookable& unit, std::string_view visitor) {
-    unit.BookFor(visitor);  // contract call: the unit itself knows how to book
-    std::cout << "  [serve] booked? " << (unit.IsBooked() ? "yes" : "no")
-              << " — the function knows only IBookable\n";
-}
-
-// LR5 item 5: runtime type check. Through BaseEquipment& it is impossible to
-// see whether the unit supports booking at all — dynamic_cast asks the object.
-// To a POINTER: nullptr means "does not implement". To a REFERENCE it would
-// throw std::bad_cast instead.
-void TryBook(BaseEquipment& unit, std::string_view visitor) {
-    if (auto* bookable = dynamic_cast<IBookable*>(&unit)) {
-        bookable->BookFor(visitor);
-    } else {
-        std::cout << "  [book] " << unit.Title()
-                  << ": booking is not supported — on-site play only\n";
-    }
-}
-
-}  // namespace
 
 int main() {
     using cyberclub::ArcadeMachine;
-    using cyberclub::FixedRateBilling;
+    using cyberclub::BookingDesk;
+    using cyberclub::Club;
     using cyberclub::GameConsole;
     using cyberclub::GamingPC;
-    using cyberclub::HourlyRoundedBilling;
+    using cyberclub::Money;
+    using cyberclub::TotalCharge;
     using cyberclub::Zone;
 
-    std::cout << "=== 1. interface IBookable: code works through the contract ===\n";
+    std::cout << std::boolalpha;
+
+    // The fund is shared by several demos: the club owns its units.
+    Club club;
+    club.Add(std::make_unique<GamingPC>("PC-01", std::make_shared<Zone>("A-1"), "RTX-4060", 16));
+    club.Add(std::make_unique<GameConsole>("Console-01", std::make_shared<Zone>("A-1"),
+                                           "PlayStation 5", 2));
+    club.Add(std::make_unique<ArcadeMachine>("Arcade-01", std::make_shared<Zone>("B-2"), 40));
+
+    std::cout << "=== 1. overloaded Find: by title and by inventory number ===\n";
     {
-        GamingPC pc("PC-01", std::make_shared<Zone>("A-1"), "RTX-4060", 16);
-        GameConsole console("Console-01", std::make_shared<Zone>("A-1"), "PlayStation 5", 2);
+        // Same name, two parameter lists: the compiler picked the version
+        // by the ARGUMENT type — this is static (compile-time) polymorphism.
+        const auto* byTitle = club.Find("Console-01");
+        const auto* byNumber = club.Find(1);
+        const auto* missing = club.Find("Soda machine");
+        std::cout << "  [by title]  \"Console-01\" -> inv#" << byTitle->InventoryNumber() << "\n";
+        std::cout << "  [by number] 1 -> " << byNumber->Title() << "\n";
+        std::cout << "  [missing]   \"Soda machine\" -> " << (missing == nullptr ? "nullptr" : "?")
+                  << " (not found is a normal result, not an error)\n";
+        std::cout << "  -- one NAME, two PARAMETER lists: the version was chosen at --\n";
+        std::cout << "  -- compile time; constructors are NOT used for this demo --\n";
+    }
 
-        ServeBooking(pc, "Ivanov");       // a GamingPC, but the function does not know it
-        ServeBooking(console, "Petrov");  // a GameConsole — the same contract
+    std::cout << "\n=== 2. operators: comparisons and arithmetic on Money ===\n";
+    {
+        GamingPC pc("PC-02", std::make_shared<Zone>("A-3"), "RTX-4060", 16);
+        const Money session = Money::OfRubles(pc.ChargeFor(90));  // 90 min * 150/60 = 225
+        const Money bookingFee{ 50, 50 };
+        const Money total = session + bookingFee;   // operator+ (defined through +=)
 
-        IBookable& asInterface = console;  // reference of the interface type
-        std::cout << "  [serve] console booked via IBookable&: "
-                  << (asInterface.IsBooked() ? "yes" : "no") << "\n";
-        asInterface.CancelBooking();  // released through the same contract
-        std::cout << "  [serve] after cancel: " << (asInterface.IsBooked() ? "yes" : "no")
+        std::cout << "  session 90 min:            " << session << "\n";
+        std::cout << "  session + fee " << bookingFee << " -> " << total
+                  << "     (operator+)\n";
+        Money payable = session;
+        payable += bookingFee;                       // operator+= (member, changes *this)
+        std::cout << "  payable += fee -> " << payable << "      (operator+=)\n";
+        const Money fourVisits = payable * 4;        // operator* (defined through *=)
+        std::cout << "  payable * 4 visits -> " << fourVisits << "   (operator*)\n";
+        Money twoDays = fourVisits;
+        twoDays *= 2;                                // operator*= (member)
+        std::cout << "  twoDays *= 2 -> " << twoDays << "     (operator*=)\n";
+
+        std::cout << "  session == Money{225, 0} -> " << (session == Money{ 225, 0 })
+                  << "   (operator==, defaulted)\n";
+        std::cout << "  session <  total          -> " << (session < total)
+                  << "   (operator< generated from <=>)\n";
+        std::cout << "  total    >  bookingFee   -> " << (total > bookingFee)
+                  << "   (operator> generated from <=>)\n";
+        std::cout << "  -- canonical form (kopecks 0..99) lets == and <=> be defaulted --\n";
+    }
+
+    std::cout << "\n=== 3. friend operator<< and the hierarchy operator<< ===\n";
+    {
+        // Money: the operator is NOT a member (stream on the left), so the
+        // class declares it a FRIEND to read m_rubles/m_kopecks directly.
+        std::cout << "  friend << on Money: " << Money{ 1000, 5 } << " <- private fields"
                   << "\n";
-        std::cout << "  -- ServeBooking never mentions GamingPC/GameConsole: --\n";
-        std::cout << "  -- two classes implement the contract, a third one may appear --\n";
+
+        // Hierarchy: operator<< takes BaseEquipment& and prints the REAL type
+        // of every unit — the virtual Describe() runs inside. No friend needed.
+        std::cout << "  fund printed through BaseEquipment& (virtual Describe):\n";
+        club.PrintFund(std::cout);
+        std::cout << "  -- Money's << needed friend; the hierarchy's << works via the --\n";
+        std::cout << "  -- public virtual interface, so friend would be unnecessary --\n";
     }
 
-    std::cout << "\n=== 2. multiple inheritance: BaseEquipment + IBookable ===\n";
+    std::cout << "\n=== 4. template function with a concept ===\n";
     {
-        // Two base parts: state from BaseEquipment, contract from IBookable
-        // (the interface has no fields, so it adds no construction output).
-        GamingPC pc("PC-02", std::make_shared<Zone>("B-1"), "RX-6600", 32);
-        ArcadeMachine arcade("Arcade-02", std::make_shared<Zone>("B-2"), 40);
-        std::cout << "  " << pc.Describe() << "\n";
-        std::cout << "  " << arcade.Describe() << "\n";
-        std::cout << "  -- ArcadeMachine has NO IBookable part: booking is not for it --\n";
+        GamingPC pc("PC-03", std::make_shared<Zone>("C-1"), "RTX-4070", 16);
+        GameConsole console("Console-03", std::make_shared<Zone>("C-1"), "Xbox Series X", 4);
+
+        const Money pcTotal = TotalCharge(pc, 90, 3);        // T = GamingPC
+        const Money consoleTotal = TotalCharge(console, 30, 5);  // T = GameConsole
+        std::cout << "  TotalCharge(GamingPC, 90 min, 3 visits)    -> " << pcTotal << "\n";
+        std::cout << "  TotalCharge(GameConsole, 30 min, 5 visits) -> " << consoleTotal
+                  << "\n";
+        // The concept Priced is checked at COMPILE time. The invalid calls
+        // stay commented — uncommenting them breaks the build:
+        //   TotalCharge(42, 90, 3);       // int has no ChargeFor
+        //   TotalCharge(club, 90, 3);     // Club has no ChargeFor
+        std::cout << "  -- commented calls above do NOT compile: the concept rejects --\n";
+        std::cout << "  -- types without const ChargeFor(int) -> int --\n";
     }
 
-    std::cout << "\n=== 3. early vs late binding ===\n";
+    std::cout << "\n=== 5. template class with std::derived_from ===\n";
     {
-        std::unique_ptr<BaseEquipment> item =
-            std::make_unique<GamingPC>("PC-03", std::make_shared<Zone>("C-1"), "RTX-4070", 16);
+        // The class parameter T is constrained: only heirs of BaseEquipment
+        // (LR4 hierarchy) may instantiate BookingDesk.
+        BookingDesk<GamingPC> pcDesk(std::make_unique<GamingPC>("PC-04", std::make_shared<Zone>("D-1"),
+                                                                "RX-7600", 16));
+        BookingDesk<GameConsole> consoleDesk(std::make_unique<GameConsole>(
+            "Console-04", std::make_shared<Zone>("D-1"), "PlayStation 5", 2));
+        BookingDesk<ArcadeMachine> arcadeDesk(std::make_unique<ArcadeMachine>(
+            "Arcade-04", std::make_shared<Zone>("D-2"), 60));
 
-        // Non-virtual: chosen at COMPILE time by the POINTER type.
-        std::cout << "  item->Category(): " << item->Category()
-                  << "   <- early binding (pointer: BaseEquipment)\n";
-        // Virtual: chosen at RUNTIME by the real type of the object.
-        std::cout << "  item->Describe(): " << item->Describe()
-                  << "\n    <- late binding (object: GamingPC)\n";
+        pcDesk.TryBook("Ivanov");      // GamingPC is BookableUnit -> books
+        consoleDesk.TryBook("Petrov"); // GameConsole — the same contract
+        arcadeDesk.TryBook("Guest");   // decided at COMPILE time: refusal branch
 
-        GamingPC direct("PC-04", std::make_shared<Zone>("C-2"), "RTX-4060", 8);
-        std::cout << "  direct.Category(): " << direct.Category()
-                  << "   <- early binding (variable: GamingPC)\n";
-        std::cout << "  -- Category() hides, not overrides: make it virtual if the heir --\n";
-        std::cout << "  -- version must run through a base pointer --\n";
-    }
-
-    std::cout << "\n=== 4. dynamic_cast: does the unit implement IBookable? ===\n";
-    {
-        std::vector<std::unique_ptr<BaseEquipment>> fund;
-        fund.push_back(
-            std::make_unique<GamingPC>("PC-05", std::make_shared<Zone>("D-1"), "RX-7600", 16));
-        fund.push_back(std::make_unique<GameConsole>("Console-05", std::make_shared<Zone>("D-1"),
-                                                     "Xbox Series X", 4));
-        fund.push_back(std::make_unique<ArcadeMachine>("Arcade-05", std::make_shared<Zone>("D-2"),
-                                                       60));
-        for (auto& unit : fund) {
-            TryBook(*unit, "Guest");
-        }
-        std::cout << "  -- a long if/else chain over concrete types would be a smell: --\n";
-        std::cout << "  -- every new heir would need edits in all such chains --\n";
-    }
-
-    std::cout << "\n=== 5. configuration: the billing policy object ===\n";
-    {
-        GamingPC pc("PC-06", std::make_shared<Zone>("E-1"), "RTX-4090", 24);
-        // Static configuration: the policy is created together with the unit.
-        std::cout << "  policy: " << pc.PricingName() << "\n";
-        std::cout << "  90 min on 150 rub/hour: " << pc.ChargeFor(90) << " rub\n";
-
-        // Dynamic configuration: the policy is replaced at RUNTIME.
-        pc.SetPricing(std::make_unique<HourlyRoundedBilling>());
-        std::cout << "  policy: " << pc.PricingName() << "\n";
-        std::cout << "  90 min on 150 rub/hour: " << pc.ChargeFor(90) << " rub\n";
-
-        pc.SetPricing(std::make_unique<FixedRateBilling>(350));
-        std::cout << "  policy: " << pc.PricingName() << "\n";
-        std::cout << "  90 min on 150 rub/hour: " << pc.ChargeFor(90) << " rub\n";
-        std::cout << "  -- same object, same minutes, different behavior: the policy --\n";
-        std::cout << "  -- object owns the rule, the unit just delegates to it --\n";
-    }
-
-    std::cout << "\n=== 6. exceptions: domain rules instead of silent refusals ===\n";
-    {
-        GameConsole console("Console-06", std::make_shared<Zone>("F-1"), "PlayStation 5", 2);
-        GamingPC pc("PC-06", std::make_shared<Zone>("F-1"), "RTX-4060", 16);
-
-        console.BookFor("Ivanov");  // success: the rule allows it
-        try {                       // protected block
-            console.BookFor("Petrov");  // rule violated: already booked -> throw
-            std::cout << "  [unreachable] the throw left the try block\n";
-        } catch (const cyberclub::AlreadyBookedError& error) {  // most specific FIRST
-            std::cout << "  [catch 1] AlreadyBookedError: " << error.what()
-                      << " -> Petrov goes to the waiting list\n";
-        } catch (const cyberclub::ClubError& error) {  // then the domain base
-            std::cout << "  [catch 2] ClubError: " << error.what() << "\n";
-        } catch (const std::exception& error) {  // most general LAST
-            std::cout << "  [catch 3] std::exception: " << error.what() << "\n";
-        }
-
-        try {
-            console.CancelBooking();  // ok: releases Ivanov's booking
-            console.CancelBooking();  // rule violated: nothing to cancel -> throw
-        } catch (const cyberclub::NotBookedError& error) {  // specific again
-            std::cout << "  [catch 1] NotBookedError: " << error.what() << "\n";
-        } catch (const cyberclub::ClubError& error) {
-            std::cout << "  [catch 2] ClubError: " << error.what() << "\n";
-        } catch (const std::exception& error) {
-            std::cout << "  [catch 3] std::exception: " << error.what() << "\n";
-        }
-
-        try {
-            (void)pc.ChargeFor(-30);  // logic_error branch: NOT a ClubError...
-        } catch (const cyberclub::ClubError& error) {  // ...so this one misses it
-            std::cout << "  [catch] ClubError: " << error.what() << "\n";
-        } catch (const std::exception& error) {  // ...and this one gets it
-            std::cout << "  [catch] std::exception (logic_error branch): " << error.what()
-                      << "\n";
-        }
-
-        std::cout << "  -- stack unwinding: locals are destroyed while the exception --\n";
-        try {
-            GamingPC temp("PC-TEMP", std::make_shared<Zone>("F-9"), "RTX-3080", 10);
-            temp.BookFor("Guest");
-            TryBook(temp, "Second");  // throws AlreadyBookedError out of the block
-        } catch (const cyberclub::ClubError& error) {
-            std::cout << "  [catch] " << error.what() << "\n";
-            std::cout << "  -- [dtor] lines above ran BEFORE the catch: unwinding done, --\n";
-            std::cout << "  -- the unique_ptr policy was released too (RAII, no leaks) --\n";
-        }
-    }
-
-    std::cout << "\n=== 7. noexcept moves: ownership transfer, moved-out shell ===\n";
-    {
-        GamingPC donor("PC-07", std::make_shared<Zone>("G-1"), "RTX-3080", 10);
-        GamingPC moved = std::move(donor);  // move ctor: noexcept, never throws
-        std::cout << "  moved owns: " << moved.Describe() << "\n";
-        try {
-            (void)donor.ChargeFor(30);  // the moved-out shell has no policy left
-        } catch (const std::logic_error& error) {
-            std::cout << "  [catch] " << error.what() << " (moved-out shell is unusable)\n";
-        }
-        std::cout << "  -- dtors and move operations are noexcept: an exception inside --\n";
-        std::cout << "  -- them during unwinding would terminate the program --\n";
+        std::cout << "  pcDesk card: " << pcDesk.Card() << "\n";
+        std::cout << "  pcDesk 60 min: " << pcDesk.ChargeFor(60) << " rub\n";
+        // Template METHOD with its own parameter U — compare rates of
+        // DIFFERENT types.
+        std::cout << "  pcDesk rate < console rate?     "
+                  << pcDesk.RateIsLowerThan(consoleDesk.unit()) << "\n";
+        std::cout << "  arcadeDesk rate < pcDesk rate?  "
+                  << arcadeDesk.RateIsLowerThan(pcDesk.unit()) << "\n";
+        // BookingDesk<std::string> broken;  // does NOT compile: std::string
+        //                                   // is not derived_from BaseEquipment
+        std::cout << "  -- BookingDesk<std::string> would not compile (concept), --\n";
+        std::cout << "  -- used with TWO types here: GamingPC and GameConsole (+Arcade) --\n";
     }
 
     std::cout << "\n=== done ===\n";

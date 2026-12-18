@@ -1,5 +1,6 @@
 #pragma once
 
+#include <iosfwd>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -77,5 +78,12 @@ private:
     std::shared_ptr<Zone> m_zone;
     std::unique_ptr<IPricingPolicy> m_pricing;  // LR5: owns the billing rule
 };
+
+// LR6: output operator for the whole hierarchy. It is a FREE function
+// (not a member: the left operand is a stream, not the unit). It is NOT
+// a friend and does not need to be: it reads nothing private — it calls
+// the public VIRTUAL Describe(), so through a BaseEquipment& it prints
+// the description of the REAL type of the object.
+std::ostream& operator<<(std::ostream& os, const BaseEquipment& unit);
 
 }  // namespace cyberclub

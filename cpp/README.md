@@ -1,41 +1,49 @@
-# Lab 05 — C++ polymorphism: interfaces, configuration, exceptions
+# Lab 06 — C++ static polymorphism: overloading, operators, friend, templates
 
-Продолжение иерархии ЛР 4: абстрактный `BaseEquipment` (маска `Base*`),
-наследники `GamingPC`, `GameConsole` (`final`) и новый `ArcadeMachine`.
+Продолжение ЛР 5 (та же иерархия `BaseEquipment` → `GamingPC` /
+`GameConsole` (`final`) / `ArcadeMachine`, интерфейсы `IBookable` и
+`IPricingPolicy`). Стандарт **C++20**: перегрузка функций и операторов,
+дружественные функции, шаблоны с концептами — версия кода выбирается
+компилятором (статический полиморфизм), а не во время работы.
 
 Ключевые точки:
-- интерфейс `IBookable` (маска `I*`): только чисто виртуальные методы и
-  виртуальный деструктор, полей нет — контракт «можно забронировать заранее»;
-- интерфейс реализуют два класса (`GamingPC`, `GameConsole`), функция
-  `ServeBooking(IBookable&)` работает через контракт и не знает конкретных классов;
-- множественное наследование: `class GamingPC : public BaseEquipment, public IBookable`;
-- раннее связывание: невиртуальный `Category()` выбирается при компиляции
-  по типу указателя/переменной (наследники его скрывают, а не переопределяют);
-  позднее: виртуальный `Describe()` — по настоящему типу объекта;
-- `dynamic_cast<IBookable*>(&unit)` — проверка «умеет ли объект бронироваться»
-  на границе: `ArcadeMachine` интерфейс не реализует и получает отказ;
-  длинная цепочка таких проверок по конкретным типам — признак того, что
-  различие в поведении должно быть виртуальным методом;
-- конфигурирование: объект поведения `IPricingPolicy` — правило расчёта
-  стоимости сеанса (`PerMinuteBilling`, `HourlyRoundedBilling`,
-  `FixedRateBilling`), хранится в `std::unique_ptr<IPricingPolicy>`;
-  создаётся вместе с единицей (статическое конфигурирование) и заменяется
-  во время работы `SetPricing` (динамическое);
-- исключения: `ClubError : std::runtime_error` → `AlreadyBookedError`,
-  `NotBookedError`; `InvalidDurationError : std::logic_error` (отрицательная
-  длительность); обработчики `catch` идут от частного типа к общему,
-  перехват по `const&`; в демо видно и успешное действие, и перехваченное
-  нарушение; свёртка стека показана на объекте, уничтоженном при вылёте
-  исключения;
-- деструкторы и перемещающие операции помечены `noexcept` (правило пяти
-  из ЛР 4 сохранено).
+- **перегрузка методов** (не конструкторов!): `Club::Find(std::string_view)`
+  и `Club::Find(int)` — поиск по названию и по инвентарному номеру;
+  версию выбирает компилятор по типу аргумента;
+- **перегрузка операторов** — класс `Money` (рубли + копейки):
+  `operator==` и `operator<=>` defaulted (каноничная форма копеек 0..99),
+  из `<=>` бесплатно порождаются `<, <=, >, >=`; арифметика `+`/`+=`,
+  `*`/`*=` — составные версии члены класса, свободные `+`/`*` написаны
+  через них;
+- **дружественная функция**: `operator<<(ostream&, const Money&)` —
+  не член (слева поток), поэтому класс объявляет его `friend` и даёт доступ
+  к закрытым полям;
+- **operator<< для иерархии**: свободная функция
+  `operator<<(ostream&, const BaseEquipment&)` вызывает публичный
+  ВИРТУАЛЬНЫЙ `Describe()` — через ссылку на абстрактный класс печатается
+  описание НАСТОЯЩЕГО типа; friend ему не нужен;
+- **шаблонная функция с концептом**: `TotalCharge<T>` + концепт `Priced`
+  (требует `const ChargeFor(int) -> int`); вызов с `int`/`Club` не
+  компилируется — концепт проверяется компилятором (закомментированные
+  вызовы в `main.cpp`), а не через `static_assert`;
+- **шаблонный класс**: `BookingDesk<T>` с ограничением
+  `concept EquipmentUnit = std::derived_from<T, BaseEquipment>` — типы
+  из иерархии ЛР 4; нешаблонные методы `TryBook` (решение через
+  `if constexpr (BookableUnit<T>)` — проверка бронируется ли тип,
+  разрешается при компиляции, в contrast с `dynamic_cast` из ЛР 5),
+  `ChargeFor`, `Card`; **шаблонный метод**
+  `RateIsLowerThan<U>` со своим параметром шаблона; используется
+  с `GamingPC`, `GameConsole` и `ArcadeMachine`;
+- шаблоны (`total_charge.hpp`, `booking_desk.hpp`) целиком лежат в
+  заголовочных файлах; `new`/`delete` нет нигде.
 
 ## Сборка и запуск
 
 ```bash
-g++ -std=c++17 -Wall -Wextra -I include \
-  src/main.cpp src/zone.cpp src/base_equipment.cpp src/gaming_pc.cpp \
-  src/game_console.cpp src/arcade_machine.cpp src/pricing.cpp \
+g++ -std=c++20 -Wall -Wextra -I include \
+  src/main.cpp src/money.cpp src/club.cpp src/zone.cpp \
+  src/base_equipment.cpp src/gaming_pc.cpp src/game_console.cpp \
+  src/arcade_machine.cpp src/pricing.cpp \
   -o app
 ./app
 ```

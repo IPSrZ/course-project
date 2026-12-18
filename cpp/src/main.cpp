@@ -1,135 +1,139 @@
+#include "arcade_machine.hpp"
 #include "base_equipment.hpp"
+#include "booking_desk.hpp"
+#include "club.hpp"
 #include "game_console.hpp"
 #include "gaming_pc.hpp"
+#include "money.hpp"
+#include "total_charge.hpp"
 #include "zone.hpp"
 
 #include <iostream>
 #include <memory>
 #include <string>
-#include <utility>
-#include <vector>
 
 int main() {
-    using cyberclub::BaseEquipment;
+    using cyberclub::ArcadeMachine;
+    using cyberclub::BookingDesk;
+    using cyberclub::Club;
     using cyberclub::GameConsole;
     using cyberclub::GamingPC;
+    using cyberclub::Money;
+    using cyberclub::TotalCharge;
     using cyberclub::Zone;
 
-    std::cout << "=== 1. ctor/dtor order: base first, destroyed in reverse ===\n";
-    {
-        GamingPC pc("PC-01", std::make_shared<Zone>("A-1"), "RTX-4060", 16);
-        std::cout << "-- leave the block: ~GamingPC runs first, then ~BaseEquipment --\n";
-    }
-    {
-        GamingPC blank;  // default ctor (protected in the base, public in the heir)
-        std::cout << "-- unnamed unit: default ctor chain --\n";
-    }
+    std::cout << std::boolalpha;
 
-    std::cout << "\n=== 2. virtual dtor: destruction via base pointer ===\n";
-    {
-        std::unique_ptr<BaseEquipment> item =
-            std::make_unique<GamingPC>("PC-02", std::make_shared<Zone>("A-2"), "i5-12400", 8);
-        item.reset();  // virtual ~BaseEquipment -> ~GamingPC runs too
-        std::cout << "-- without virtual, only ~BaseEquipment would run: UB, GPU/RAM leak --\n";
-    }
+    // The fund is shared by several demos: the club owns its units.
+    Club club;
+    club.Add(std::make_unique<GamingPC>("PC-01", std::make_shared<Zone>("A-1"), "RTX-4060", 16));
+    club.Add(std::make_unique<GameConsole>("Console-01", std::make_shared<Zone>("A-1"),
+                                           "PlayStation 5", 2));
+    club.Add(std::make_unique<ArcadeMachine>("Arcade-01", std::make_shared<Zone>("B-2"), 40));
 
-    std::cout << "\n=== 3. polymorphic array via unique_ptr<BaseEquipment> ===\n";
+    std::cout << "=== 1. overloaded Find: by title and by inventory number ===\n";
     {
-        std::vector<std::unique_ptr<BaseEquipment>> fund;
-        fund.push_back(
-            std::make_unique<GamingPC>("PC-03", std::make_shared<Zone>("B-1"), "RX-6600", 32));
-        fund.push_back(std::make_unique<GameConsole>("Console-03", std::make_shared<Zone>("B-1"),
-                                                     "PlayStation 5", 2));
-        fund.push_back(std::make_unique<GameConsole>("Console-04", std::make_shared<Zone>("B-2"),
-                                                     "Xbox Series X", 4));
-        for (const auto& item : fund) {  // one interface for all heirs
-            std::cout << "  inv#" << item->InventoryNumber() << ": " << item->Describe() << "\n";
-            item->ReportToZone();
-        }
-        std::cout << "-- leave the block: dtors run in reverse creation order --\n";
+        // Same name, two parameter lists: the compiler picked the version
+        // by the ARGUMENT type — this is static (compile-time) polymorphism.
+        const auto* byTitle = club.Find("Console-01");
+        const auto* byNumber = club.Find(1);
+        const auto* missing = club.Find("Soda machine");
+        std::cout << "  [by title]  \"Console-01\" -> inv#" << byTitle->InventoryNumber() << "\n";
+        std::cout << "  [by number] 1 -> " << byNumber->Title() << "\n";
+        std::cout << "  [missing]   \"Soda machine\" -> " << (missing == nullptr ? "nullptr" : "?")
+                  << " (not found is a normal result, not an error)\n";
+        std::cout << "  -- one NAME, two PARAMETER lists: the version was chosen at --\n";
+        std::cout << "  -- compile time; constructors are NOT used for this demo --\n";
     }
 
-    std::cout << "\n=== 4. shallow copy: both units share ONE zone (shared_ptr) ===\n";
+    std::cout << "\n=== 2. operators: comparisons and arithmetic on Money ===\n";
     {
-        auto sharedZone = std::make_shared<Zone>("C-1");
-        std::cout << "use_count after create: " << sharedZone.use_count() << "\n";
-        GamingPC first("PC-10", sharedZone, "RTX-4060", 16);
-        GamingPC second("PC-11", sharedZone, "RTX-4070 Ti", 16);
-        std::cout << "use_count with two units: " << sharedZone.use_count() << "\n";
-        second.RenameZone("C-9");  // renames the ONE shared zone object
-        std::cout << "first sees:  " << first.Describe() << "\n";
-        std::cout << "second sees: " << second.Describe() << "\n";
-        std::cout << "-- one change affected both: that is shallow copy semantics --\n";
+        GamingPC pc("PC-02", std::make_shared<Zone>("A-3"), "RTX-4060", 16);
+        const Money session = Money::OfRubles(pc.ChargeFor(90));  // 90 min * 150/60 = 225
+        const Money bookingFee{ 50, 50 };
+        const Money total = session + bookingFee;   // operator+ (defined through +=)
+
+        std::cout << "  session 90 min:            " << session << "\n";
+        std::cout << "  session + fee " << bookingFee << " -> " << total
+                  << "     (operator+)\n";
+        Money payable = session;
+        payable += bookingFee;                       // operator+= (member, changes *this)
+        std::cout << "  payable += fee -> " << payable << "      (operator+=)\n";
+        const Money fourVisits = payable * 4;        // operator* (defined through *=)
+        std::cout << "  payable * 4 visits -> " << fourVisits << "   (operator*)\n";
+        Money twoDays = fourVisits;
+        twoDays *= 2;                                // operator*= (member)
+        std::cout << "  twoDays *= 2 -> " << twoDays << "     (operator*=)\n";
+
+        std::cout << "  session == Money{225, 0} -> " << (session == Money{ 225, 0 })
+                  << "   (operator==, defaulted)\n";
+        std::cout << "  session <  total          -> " << (session < total)
+                  << "   (operator< generated from <=>)\n";
+        std::cout << "  total    >  bookingFee   -> " << (total > bookingFee)
+                  << "   (operator> generated from <=>)\n";
+        std::cout << "  -- canonical form (kopecks 0..99) lets == and <=> be defaulted --\n";
     }
 
-    std::cout << "\n=== 5. deep copy: copy ctor + Clone() ===\n";
+    std::cout << "\n=== 3. friend operator<< and the hierarchy operator<< ===\n";
     {
-        GamingPC original("PC-20", std::make_shared<Zone>("D-1"), "RTX-4060", 16);
-        GamingPC copy = original;  // deep: the copy owns its own zone
-        copy.RenameZone("D-7");
-        std::cout << "original: " << original.Describe() << "\n";
-        std::cout << "copy:     " << copy.Describe() << "\n";
-        std::cout << "-- original kept zone D-1: deep copy is independent --\n";
+        // Money: the operator is NOT a member (stream on the left), so the
+        // class declares it a FRIEND to read m_rubles/m_kopecks directly.
+        std::cout << "  friend << on Money: " << Money{ 1000, 5 } << " <- private fields"
+                  << "\n";
 
-        std::unique_ptr<BaseEquipment> item =
-            std::make_unique<GameConsole>("Console-20", nullptr, "Switch 2", 2);
-        std::unique_ptr<BaseEquipment> twin = item->Clone();  // right type preserved
-        std::cout << "clone of inv#" << item->InventoryNumber() << " is inv#"
-                  << twin->InventoryNumber() << ": " << twin->Describe() << "\n";
+        // Hierarchy: operator<< takes BaseEquipment& and prints the REAL type
+        // of every unit — the virtual Describe() runs inside. No friend needed.
+        std::cout << "  fund printed through BaseEquipment& (virtual Describe):\n";
+        club.PrintFund(std::cout);
+        std::cout << "  -- Money's << needed friend; the hierarchy's << works via the --\n";
+        std::cout << "  -- public virtual interface, so friend would be unnecessary --\n";
     }
 
-    std::cout << "\n=== 6. move: the zone handle is taken, not copied ===\n";
+    std::cout << "\n=== 4. template function with a concept ===\n";
     {
-        GamingPC donor("PC-30", std::make_shared<Zone>("E-1"), "RTX-3060", 12);
-        GamingPC moved = std::move(donor);  // move ctor: identity + zone transferred
-        std::cout << "moved owns: " << moved.Describe() << "\n";
-        GamingPC target("PC-31", std::make_shared<Zone>("E-2"), "RX-7600", 8);
-        std::cout << "-- target releases its old zone (E-2) at the moment of assignment --\n";
-        target = std::move(moved);  // move assignment
-        std::cout << "target owns: " << target.Describe() << "\n";
-        std::cout << "-- donor and moved are now empty shells (moved-out) --\n";
+        GamingPC pc("PC-03", std::make_shared<Zone>("C-1"), "RTX-4070", 16);
+        GameConsole console("Console-03", std::make_shared<Zone>("C-1"), "Xbox Series X", 4);
+
+        const Money pcTotal = TotalCharge(pc, 90, 3);        // T = GamingPC
+        const Money consoleTotal = TotalCharge(console, 30, 5);  // T = GameConsole
+        std::cout << "  TotalCharge(GamingPC, 90 min, 3 visits)    -> " << pcTotal << "\n";
+        std::cout << "  TotalCharge(GameConsole, 30 min, 5 visits) -> " << consoleTotal
+                  << "\n";
+        // The concept Priced is checked at COMPILE time. The invalid calls
+        // stay commented — uncommenting them breaks the build:
+        //   TotalCharge(42, 90, 3);       // int has no ChargeFor
+        //   TotalCharge(club, 90, 3);     // Club has no ChargeFor
+        std::cout << "  -- commented calls above do NOT compile: the concept rejects --\n";
+        std::cout << "  -- types without const ChargeFor(int) -> int --\n";
     }
 
-    std::cout << "\n=== 7. strings: concat, find, substr, compare ===\n";
+    std::cout << "\n=== 5. template class with std::derived_from ===\n";
     {
-        const std::string serial = BaseEquipment::NormalizeSerial("RX-6600-XT");
-        std::cout << "normalized serial: " << serial << "\n";
+        // The class parameter T is constrained: only heirs of BaseEquipment
+        // (LR4 hierarchy) may instantiate BookingDesk.
+        BookingDesk<GamingPC> pcDesk(std::make_unique<GamingPC>("PC-04", std::make_shared<Zone>("D-1"),
+                                                                "RX-7600", 16));
+        BookingDesk<GameConsole> consoleDesk(std::make_unique<GameConsole>(
+            "Console-04", std::make_shared<Zone>("D-1"), "PlayStation 5", 2));
+        BookingDesk<ArcadeMachine> arcadeDesk(std::make_unique<ArcadeMachine>(
+            "Arcade-04", std::make_shared<Zone>("D-2"), 60));
 
-        const std::string gpu = "GeForce RTX-4060 OC";
-        const std::size_t pos = gpu.find("RTX");
-        if (pos != std::string::npos) {
-            std::cout << "model at pos " << pos << ": " << gpu.substr(pos, 8) << "\n";
-        }
-        if (gpu == "GeForce RTX-4060 OC") {
-            std::cout << "compare: exact match\n";
-        }
-        const std::string label = "PC-01 @ " + gpu;
-        std::cout << "label: " << label << "\n";
-    }
+        pcDesk.TryBook("Ivanov");      // GamingPC is BookableUnit -> books
+        consoleDesk.TryBook("Petrov"); // GameConsole — the same contract
+        arcadeDesk.TryBook("Guest");   // decided at COMPILE time: refusal branch
 
-    std::cout << "\n=== 8. this: self-assignment, chain, pass *this ===\n";
-    {
-        GamingPC a("PC-40", std::make_shared<Zone>("F-1"), "RTX-4070", 16);
-        GamingPC b("PC-41", std::make_shared<Zone>("F-2"), "RTX-4070", 16);
-        GamingPC c("PC-42", std::make_shared<Zone>("F-3"), "RTX-4060", 8);
-
-        a = a;  // self-assignment: ignored, object stays intact
-        std::cout << "after a = a: " << a.Describe() << "\n";
-
-        c = b = a;  // operator= returns *this -> chaining works
-        std::cout << "after c = b = a:\n  a: " << a.Describe() << "\n  b: " << b.Describe()
-                  << "\n  c: " << c.Describe() << "\n";
-        b.RenameZone("F-9");
-        std::cout << "  a still: " << a.Describe() << "\n  b now:   " << b.Describe() << "\n";
-        a.ReportToZone();  // *this passed to Zone::Report
-    }
-
-    std::cout << "\n=== 9. static members: one counter for the whole club ===\n";
-    {
-        std::cout << "next inventory number: " << BaseEquipment::NextInventoryNumber() << "\n";
-        std::cout << "and next one: " << BaseEquipment::NextInventoryNumber() << "\n";
-        GamingPC pc("PC-50", std::make_shared<Zone>("G-1"), "RTX-4090", 24);
-        std::cout << "created inv#" << pc.InventoryNumber() << " (counter keeps rising)\n";
+        std::cout << "  pcDesk card: " << pcDesk.Card() << "\n";
+        std::cout << "  pcDesk 60 min: " << pcDesk.ChargeFor(60) << " rub\n";
+        // Template METHOD with its own parameter U — compare rates of
+        // DIFFERENT types.
+        std::cout << "  pcDesk rate < console rate?     "
+                  << pcDesk.RateIsLowerThan(consoleDesk.unit()) << "\n";
+        std::cout << "  arcadeDesk rate < pcDesk rate?  "
+                  << arcadeDesk.RateIsLowerThan(pcDesk.unit()) << "\n";
+        // BookingDesk<std::string> broken;  // does NOT compile: std::string
+        //                                   // is not derived_from BaseEquipment
+        std::cout << "  -- BookingDesk<std::string> would not compile (concept), --\n";
+        std::cout << "  -- used with TWO types here: GamingPC and GameConsole (+Arcade) --\n";
     }
 
     std::cout << "\n=== done ===\n";

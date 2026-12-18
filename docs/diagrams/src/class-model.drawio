@@ -1,0 +1,241 @@
+<mxfile host="app.diagrams.net" type="device">
+  <diagram id="classmodel" name="Class model">
+    <mxGraphModel dx="1200" dy="850" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="826" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="klient" value="Клиент" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="60" width="240" height="116" as="geometry" />
+        </mxCell>
+        <mxCell id="klient-a" value="- имя : string&lt;br&gt;- баланс : Деньги = 0" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0],[1,0]];portable=1;inheritSize=1;container=1;collapsible=0;html=1;" vertex="1" parent="klient">
+          <mxGeometry y="26" width="240" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="klient-o" value="+ВнестиОплату(сумма : Деньги) : void&lt;br&gt;+Списать(сумма : Деньги) : bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0],[1,0]];portable=1;inheritSize=1;container=1;collapsible=0;html=1;" vertex="1" parent="klient">
+          <mxGeometry y="62" width="240" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="bron" value="Бронь" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="225" width="270" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="bron-a" value="- начало : Время {readOnly}&lt;br&gt;- конец : Время {readOnly}&lt;br&gt;- подтверждена : bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0],[1,0]];portable=1;inheritSize=1;container=1;collapsible=0;html=1;" vertex="1" parent="bron">
+          <mxGeometry y="26" width="270" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="bron-o" value="+Пересекается(другая : Бронь) : bool&lt;br&gt;+Закрыть() : void" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0],[1,0]];portable=1;inheritSize=1;container=1;collapsible=0;html=1;" vertex="1" parent="bron">
+          <mxGeometry y="74" width="270" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="seans" value="Сеанс" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="395" width="250" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="seans-a" value="- начало : Время {readOnly}&lt;br&gt;- конец : Время [0..1]&lt;br&gt;- активен : bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0],[1,0]];portable=1;inheritSize=1;container=1;collapsible=0;html=1;" vertex="1" parent="seans">
+          <mxGeometry y="26" width="250" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="seans-o" value="+Завершить(момент : Время) : void&lt;br&gt;+Длительность() : int {query}&lt;br&gt;+Стоимость() : Деньги {query}" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0],[1,0]];portable=1;inheritSize=1;container=1;collapsible=0;html=1;" vertex="1" parent="seans">
+          <mxGeometry y="74" width="250" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="club" value="Киберклуб" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="370" y="30" width="280" height="142" as="geometry" />
+        </mxCell>
+        <mxCell id="club-a" value="- название : string {readOnly}" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0],[1,0]];portable=1;inheritSize=1;container=1;collapsible=0;html=1;" vertex="1" parent="club">
+          <mxGeometry y="26" width="280" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="club-o" value="+НайтиКлиента(имя : string) : Клиент [0..1] {query}&lt;br&gt;+ПодобратьМесто(зона : Зона) : Место [0..1] {query}&lt;br&gt;+ОткрытьСеанс(клиент : Клиент, место : Место,&lt;br&gt;минуты : int) : Сеанс&lt;br&gt;+ЗакрытьСеанс(сеанс : Сеанс) : Деньги&lt;br&gt;+ЗарегистрироватьПоломку(место : Место,&lt;br&gt;причина : string) : ЗаявкаНаРемонт" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0],[1,0]];portable=1;inheritSize=1;container=1;collapsible=0;html=1;fontSize=9;" vertex="1" parent="club">
+          <mxGeometry y="46" width="280" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="zona" value="Зона" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="740" y="30" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="zona-a" value="- название : string {readOnly}" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0],[1,0]];portable=1;inheritSize=1;container=1;collapsible=0;html=1;" vertex="1" parent="zona">
+          <mxGeometry y="26" width="220" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="zona-o" value="+НайтиСвободноеМесто() :&lt;br&gt;Место [0..1] {query}" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0],[1,0]];portable=1;inheritSize=1;container=1;collapsible=0;html=1;" vertex="1" parent="zona">
+          <mxGeometry y="46" width="220" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="mesto" value="Место" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="370" y="280" width="312" height="156" as="geometry" />
+        </mxCell>
+        <mxCell id="mesto-a" value="- номер : int {readOnly}&lt;br&gt;- состояние : СостояниеМеста = Свободно" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0],[1,0]];portable=1;inheritSize=1;container=1;collapsible=0;html=1;" vertex="1" parent="mesto">
+          <mxGeometry y="26" width="312" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="mesto-o" value="+Свободно() : bool {query}&lt;br&gt;+Занять(сеанс : Сеанс) : void&lt;br&gt;+Освободить() : void&lt;br&gt;+ОтметитьСломанным(причина : string) : void&lt;br&gt;+ЗавершитьРемонт() : void" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0],[1,0]];portable=1;inheritSize=1;container=1;collapsible=0;html=1;" vertex="1" parent="mesto">
+          <mxGeometry y="62" width="312" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="tarif" value="Тариф" style="swimlane;fontStyle=2;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="740" y="280" width="240" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="tarif-a" value="# ставка : Деньги {readOnly}" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0],[1,0]];portable=1;inheritSize=1;container=1;collapsible=0;html=1;" vertex="1" parent="tarif">
+          <mxGeometry y="26" width="240" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="tarif-o" value="+Стоимость(минуты : int) : Деньги&lt;br&gt;{abstract}" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0],[1,0]];portable=1;inheritSize=1;container=1;collapsible=0;html=1;" vertex="1" parent="tarif">
+          <mxGeometry y="46" width="240" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="tarifChas" value="ПочасовойТариф" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="640" y="470" width="200" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="tarifChas-o" value="+Стоимость(минуты : int) : Деньги&lt;br&gt;округление вверх до целого часа" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0],[1,0]];portable=1;inheritSize=1;container=1;collapsible=0;html=1;fontSize=9;" vertex="1" parent="tarifChas">
+          <mxGeometry y="26" width="200" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="tarifMin" value="ПоминутныйТариф" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="860" y="470" width="200" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="tarifMin-o" value="+Стоимость(минуты : int) : Деньги&lt;br&gt;пропорционально минутам" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0],[1,0]];portable=1;inheritSize=1;container=1;collapsible=0;html=1;fontSize=9;" vertex="1" parent="tarifMin">
+          <mxGeometry y="26" width="200" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="zayavka" value="ЗаявкаНаРемонт" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="370" y="530" width="260" height="98" as="geometry" />
+        </mxCell>
+        <mxCell id="zayavka-a" value="- причина : string&lt;br&gt;- открыта : bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0],[1,0]];portable=1;inheritSize=1;container=1;collapsible=0;html=1;" vertex="1" parent="zayavka">
+          <mxGeometry y="26" width="312" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="zayavka-o" value="+Закрыть() : void&lt;br&gt;+Выполнена() : bool {query}" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0],[1,0]];portable=1;inheritSize=1;container=1;collapsible=0;html=1;" vertex="1" parent="zayavka">
+          <mxGeometry y="62" width="260" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="eSeansKlient" style="endArrow=open;html=1;edgeStyle=orthogonalEdgeStyle;exitX=0.3;exitY=0;exitDx=0;exitDy=0;entryX=0.3;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="seans" target="klient">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="eSeansKlient-s" value="*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;" vertex="1" connectable="0" parent="eSeansKlient">
+          <mxGeometry x="-0.6" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="eSeansKlient-t" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;" vertex="1" connectable="0" parent="eSeansKlient">
+          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="eBronKlient" style="endArrow=open;html=1;edgeStyle=orthogonalEdgeStyle;exitX=0.75;exitY=0;exitDx=0;exitDy=0;entryX=0.7;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="bron" target="klient">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="eBronKlient-s" value="*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;" vertex="1" connectable="0" parent="eBronKlient">
+          <mxGeometry x="-0.6" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="eBronKlient-t" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;" vertex="1" connectable="0" parent="eBronKlient">
+          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="eBronMesto" style="endArrow=open;html=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;" edge="1" parent="1" source="bron" target="mesto">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="335" y="280" />
+              <mxPoint x="335" y="319" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="eBronMesto-s" value="*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;" vertex="1" connectable="0" parent="eBronMesto">
+          <mxGeometry x="-0.7" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="eBronMesto-t" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;" vertex="1" connectable="0" parent="eBronMesto">
+          <mxGeometry x="0.6" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="eSeansMesto" style="endArrow=open;html=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.4;exitDx=0;exitDy=0;entryX=0;entryY=0.85;entryDx=0;entryDy=0;" edge="1" parent="1" source="seans" target="mesto">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="330" y="447" />
+              <mxPoint x="330" y="413" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="eSeansMesto-s" value="*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;" vertex="1" connectable="0" parent="eSeansMesto">
+          <mxGeometry x="-0.7" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="eSeansMesto-t" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;" vertex="1" connectable="0" parent="eSeansMesto">
+          <mxGeometry x="0.6" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="eMestoTarif" style="endArrow=open;html=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="mesto" target="tarif">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="710" y="327" />
+              <mxPoint x="710" y="305" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="eMestoTarif-s" value="*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;" vertex="1" connectable="0" parent="eMestoTarif">
+          <mxGeometry x="-0.6" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="eMestoTarif-t" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;" vertex="1" connectable="0" parent="eMestoTarif">
+          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="eTarifChas" style="endArrow=block;endFill=0;html=1;edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.15;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="tarifChas" target="tarif">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="740" y="425" />
+              <mxPoint x="776" y="425" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="eTarifMin" style="endArrow=block;endFill=0;html=1;edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.75;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="tarifMin" target="tarif">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="960" y="425" />
+              <mxPoint x="920" y="425" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="eMestoClub" value="" style="endArrow=diamond;endFill=1;html=1;edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="mesto" target="club">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="eMestoClub-s" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;" vertex="1" connectable="0" parent="eMestoClub">
+          <mxGeometry x="-0.6" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="eMestoClub-t" value="1..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;" vertex="1" connectable="0" parent="eMestoClub">
+          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="eZonaClub" style="endArrow=diamond;endFill=1;html=1;edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.28;entryDx=0;entryDy=0;" edge="1" parent="1" source="zona" target="club">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="eZonaClub-s" value="1..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;" vertex="1" connectable="0" parent="eZonaClub">
+          <mxGeometry x="-0.5" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="eZonaClub-t" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;" vertex="1" connectable="0" parent="eZonaClub">
+          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="eMestoZona" style="endArrow=diamond;endFill=0;html=1;edgeStyle=orthogonalEdgeStyle;exitX=0.9;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="mesto" target="zona">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="640" y="195" />
+              <mxPoint x="850" y="195" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="eMestoZona-s" value="1..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;" vertex="1" connectable="0" parent="eMestoZona">
+          <mxGeometry x="-0.5" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="eMestoZona-t" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;" vertex="1" connectable="0" parent="eMestoZona">
+          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="eZayavkaMesto" style="endArrow=diamond;endFill=1;html=1;edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="zayavka" target="mesto">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="eZayavkaMesto-s" value="0..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;" vertex="1" connectable="0" parent="eZayavkaMesto">
+          <mxGeometry x="-0.6" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="eZayavkaMesto-t" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;" vertex="1" connectable="0" parent="eZayavkaMesto">
+          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="noteSeansMesto" value="{сеанс открывается только на свободном и исправном месте}" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;fontSize=10;size=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="612" width="240" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="nSeansMesto" style="endArrow=none;dashed=1;html=1;" edge="1" parent="1" source="noteSeansMesto" target="eSeansMesto">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="noteKlient" value="{у клиента не более одного активного сеанса}" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;fontSize=10;size=14;" vertex="1" parent="1">
+          <mxGeometry x="55" y="342" width="190" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="nKlient" style="endArrow=none;dashed=1;html=1;" edge="1" parent="1" source="noteKlient" target="eSeansKlient">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="noteBron" value="{брони одного места не пересекаются}" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;fontSize=10;size=14;" vertex="1" parent="1">
+          <mxGeometry x="325" y="215" width="180" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="nBron" style="endArrow=none;dashed=1;html=1;" edge="1" parent="1" source="noteBron" target="eBronMesto">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="noteDlit" value="{длительность сеанса — целое число минут, больше нуля}" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;fontSize=10;size=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="560" width="220" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="nDlit" style="endArrow=none;dashed=1;html=1;" edge="1" parent="1" source="noteDlit" target="seans">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="noteBalans" value="{баланс не может стать отрицательным}" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;fontSize=10;size=14;" vertex="1" parent="1">
+          <mxGeometry x="290" y="55" width="70" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="nBalans" style="endArrow=none;dashed=1;html=1;" edge="1" parent="1" source="noteBalans" target="klient">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,6 +1,6 @@
-// Правило нарушено: единица уже забронирована другим гостем.
+// Правило 3 нарушено: на это место уже есть бронь, интервалы пересекаются.
 public class AlreadyBookedException extends ClubException {
-    public AlreadyBookedException(String title, String holder) {
-        super("уже забронировано «" + title + "» (держит: " + holder + ")");
+    public AlreadyBookedException(Place place, String details) {
+        super("место №" + place.number() + ": бронь невозможна — " + details);
     }
 }

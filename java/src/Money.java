@@ -31,6 +31,12 @@ public final class Money implements Comparable<Money> {
         return new Money(rubles * factor, kopecks * factor);
     }
 
+    // Курсовой проект: вычитание выражается как plus(negate()) — минус-оператора
+    // в Java нет, обратная сумма нужна кассе (сдача) и списанию с баланса.
+    public Money negate() {
+        return new Money(-rubles, -kopecks);
+    }
+
     // Сравнение по содержимому (ЛР4): равны суммы одинаковой величины
     @Override
     public boolean equals(Object o) {

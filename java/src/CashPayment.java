@@ -1,3 +1,3 @@
-// Вариант оплаты «наличными»: record из ЛР3 — неизменяемый носитель данных.
-public record CashPayment(Money cash) implements Payment {
+// Вариант оплаты «наличными»: сколько сдано на кассе (сдачу считает касса).
+public record CashPayment(Money handed) implements Payment {
 }

@@ -3,6 +3,6 @@
 // в Java обе ветки — непроверяемые RuntimeException.
 public class InvalidDurationException extends ClubException {
     public InvalidDurationException(int minutes) {
-        super("недопустимая длительность сеанса: " + minutes + " мин (нужно >= 0)");
+        super("недопустимая длительность: " + minutes + " мин (правило 5: длительность должна быть > 0)");
     }
 }

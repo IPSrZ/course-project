@@ -1,24 +1,34 @@
-// LR7: обработка всех вариантов оплаты — switch с pattern matching по типу.
-// Аналог std::visit из C++: для каждого варианта своя ветка, компилятор
-// требует покрыть ВСЕ наследники sealed-интерфейса (default не нужен).
+// Касса: обрабатывает способ оплаты. Payment — sealed-интерфейс (аналог
+// std::variant из ЛР7): компилятор знает ПОЛНЫЙ список вариантов, поэтому
+// switch с pattern matching обязан покрыть их все — else-ветка не нужна.
 public final class PayDesk {
     private PayDesk() {
     }
 
-    public static Money process(Payment payment) {
+    // Возвращает сумму, вошедшую в выручку клуба
+    public static Money charge(Payment payment, Money amount, Client client) {
         return switch (payment) {
             case CashPayment cash -> {
-                System.out.println("  [оплата] наличные: " + cash.cash());
-                yield cash.cash();
+                if (cash.handed().compareTo(amount) < 0) {
+                    throw new ClubException("наличных не хватает: сдано " + cash.handed()
+                            + ", к оплате " + amount);
+                }
+                Money change = cash.handed().plus(amount.negate()); // сдача
+                System.out.println("  [касса] наличные: сдано " + cash.handed() + ", сдача " + change);
+                yield amount;
             }
             case CardPayment card -> {
-                System.out.println("  [оплата] карта " + card.cardMask() + ": " + card.charged());
-                yield card.charged();
+                System.out.println("  [платёжный терминал] карта " + card.cardMask()
+                        + ": списано " + amount);
+                yield amount;
             }
             case DebtPayment debt -> {
-                System.out.println("  [оплата] списание долга клиента " + debt.visitor()
-                        + ": " + debt.writtenOff());
-                yield debt.writtenOff();
+                if (!client.withdraw(amount)) {
+                    throw new ClubException("на депозите «" + client.name() + "» нет " + amount
+                            + " — оплата не принята");
+                }
+                System.out.println("  [касса] оплата с депозита " + client.name() + ": " + amount);
+                yield amount;
             }
         };
     }

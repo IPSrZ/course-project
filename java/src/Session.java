@@ -1,88 +1,89 @@
+// Сеанс — период игры одного клиента на одном месте (диаграмма классов:
+// направленные ассоциации Сеанс -> Клиент и Сеанс -> Место, * — 1).
+// Ведёт сеанс от открытия до завершения; оплату считает по тарифу МЕСТА
+// (правило 6), делегируя расчёт полиморфному тарифу.
 public final class Session {
     private final int id;
-    private final String clientName;
-    private final Computer computer; // aggregation: created outside
-    private boolean active;
-    private int minutes;
+    private final Client client;  // сеанс принадлежит ровно одному клиенту
+    private final Place place;    // сеанс проходит ровно на одном месте
+    private final ClubTime start; // начало {readOnly}
+    private ClubTime end;         // конец: заполняется при завершении
+    private boolean active = true;
+    private boolean paid = false; // отметка об оплате: неоплаченный сеанс = долг
 
-    public Session(int id, String clientName, Computer computer) {
+    public Session(int id, Client client, Place place, ClubTime start) {
         this.id = id;
-        this.clientName = clientName;
-        this.computer = computer;
-        this.active = false;
-        this.minutes = 0;
-        System.out.println("[ctor] Session created: id=" + id + " client=" + clientName);
+        this.client = client;
+        this.place = place;
+        this.start = start;
     }
 
-    public boolean start() {
-        if (computer == null) {
-            System.out.println("  [rule] no computer attached");
-            return false;
-        }
-        if (computer.isBroken()) {
-            System.out.println("  [rule] computer broken, refuse start");
-            return false;
-        }
-        if (active) {
-            System.out.println("  [rule] session already active");
-            return false;
-        }
-        if (!computer.isOn()) {
-            if (!computer.powerOn()) {
-                return false;
-            }
-        }
-        active = true;
-        minutes = 0;
-        System.out.println("  session " + id + " started for " + clientName);
-        return true;
-    }
-
-    public boolean addTime(int minutesToAdd) {
+    // Завершить(момент): момент обязан быть СТРОГО позже начала —
+    // иначе получилась бы нулевая или отрицательная длительность (правило 5)
+    public void finish(ClubTime moment) {
         if (!active) {
-            System.out.println("  [rule] session not active");
-            return false;
+            throw new ClubException("сеанс №" + id + " уже завершён");
         }
-        if (minutesToAdd <= 0) {
-            System.out.println("  [rule] minutes must be > 0");
-            return false;
+        if (!moment.isAfter(start)) {
+            throw new InvalidDurationException(moment.minus(start));
         }
-        minutes += minutesToAdd;
-        System.out.println("  added " + minutesToAdd + " min, total " + minutes);
-        return true;
-    }
-
-    public boolean end() {
-        if (!active) {
-            System.out.println("  [rule] session not active");
-            return false;
-        }
+        end = moment;
         active = false;
-        System.out.println("  session " + id + " ended, minutes=" + minutes);
-        return true;
     }
 
-    public void printStatus() {
-        System.out.println(this);
-        if (computer != null) {
-            System.out.println("  uses computer: " + computer.name());
-        } else {
-            System.out.println("  no computer");
+    // Длительность() : int {query} — целое число минут, больше нуля (правило 5)
+    public int durationMinutes() {
+        if (active) {
+            throw new ClubException("сеанс №" + id + " ещё идёт — длительность не зафиксирована");
         }
+        return end.minus(start);
     }
 
-    public int id() {
-        return id;
+    // Стоимость() : Деньги {query}. Сеанс НЕ знает, поминутный тариф у места
+    // или почасовой — вызывает абстрактную операцию тарифа (полиморфизм).
+    public Money cost() {
+        return place.tariff().cost(durationMinutes());
+    }
+
+    public void markPaid() {
+        if (paid) {
+            throw new ClubException("сеанс №" + id + " уже оплачен");
+        }
+        paid = true;
     }
 
     public boolean isActive() {
         return active;
     }
 
+    public boolean isPaid() {
+        return paid;
+    }
+
+    public int id() {
+        return id;
+    }
+
+    public Client client() {
+        return client;
+    }
+
+    public Place place() {
+        return place;
+    }
+
+    public ClubTime start() {
+        return start;
+    }
+
+    public ClubTime end() {
+        return end;
+    }
+
     @Override
     public String toString() {
-        return "Session #" + id + " client=" + clientName
-                + (active ? " ACTIVE" : " idle")
-                + " minutes=" + minutes;
+        return "Сеанс №" + id + ": " + client.name() + " на месте №" + place.number()
+                + ", " + start + ".." + (end == null ? "…" : end)
+                + (active ? " — активен" : paid ? " — оплачен" : " — НЕ оплачен (долг)");
     }
 }

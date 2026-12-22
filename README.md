@@ -1,94 +1,54 @@
 # Курсовой проект: администратор киберклуба
 
-Консольная программа: места, клиенты, сеансы, ремонт железа.
+Консольная программа администратора киберклуба (Java): места с жизненным
+циклом «свободно → занято → сломано → в ремонте», картотека клиентов,
+сеансы и тарифы (поминутный/почасовой), брони на интервалы времени,
+заявки на ремонт и приём оплаты.
 
-## Языки
-- C++ — папка `cpp/`
-- Java — папка `java/`
+Проектная модель — диаграммы из задания 3 (`docs/diagrams`): use-case
+и диаграмма классов. Код реализует именно эту модель: Киберклуб, Зона,
+Место, Клиент, Сеанс, Тариф (абстрактный + почасовой/поминутный), Бронь,
+ЗаявкаНаРемонт.
 
 ## Структура
-- `cpp/include` — заголовочные файлы
-- `cpp/src` — исходники C++
-- `java/src` — исходники Java
-- `docs` — описание проекта
+- `java/src` — исходники Java (реализация курсового проекта)
+- `cpp/` — каркас C++ ранних этапов (реализация курсового — на Java)
+- `docs/diagrams/src` — исходники диаграмм (draw.io, XML без сжатия)
+- `docs/diagrams/export` — экспорт PNG
+- `docs/plan.md` — план проекта
+- `console_output_java.txt` — вывод демонстрационного сценария
 
-## Правила
-Ветка `main` защищена. Изменения только через ветки и pull request
-(ЛР6/ЛР7 — по договорённости без PR, работы лежат в ветках `lab-06-*` и `lab-07-*`).
-
-## Лабораторная 2 (композиция и агрегация)
-Классы: `Hardware` — железо (композиция внутри `Computer`), `Computer` —
-игровое место, `Session` — сеанс (агрегация компьютера, не владеет им).
-
-Сборка C++:
+## Сборка и запуск (JDK 21)
 ```
-g++ cpp/src/*.cpp -I cpp/include -o app
-./app
+cd java
+javac -encoding UTF-8 -d out src/*.java
+java "-Dstdout.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp out Main          # меню администратора
+java "-Dstdout.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp out Main --demo   # демо-сценарий
 ```
 
-## ЛР3 (умные указатели)
-- `lab-03-cpp`: умные указатели в `cpp/` (владение — `cpp/ownership.md`)
-- `lab-03-java`: Java-порт (управляемая память, GC, try-with-resources) в `java/`
+## Варианты использования → код
+- Открыть сеанс (UC-1) — `Club.openSession`
+- Завершить сеанс (UC-3) + include «Рассчитать оплату по тарифу» +
+  extend «Удержать стоимость повреждения» — `Club.finishSession`, `Club.takePayment`, `Club.chargeDamage`
+- Вести картотеку клиентов — `Club.registerClient`, `Club.findClient`
+- Забронировать место (С-2) — `Club.book`, `Club.confirmArrival`
+- Зарегистрировать поломку (UC-5) — `Club.registerBreakdown`
+- Выполнить ремонт места (актёр Техник) — `Club.sendToRepair`, `Club.finishRepair`
 
-## ЛР4 (наследование)
-- `lab-04-cpp` / `lab-04-java`: абстрактный `BaseEquipment`, наследники
-  `GamingPC` и `GameConsole` (`final`), правило пяти, копирование,
-  `equals`/`hashCode` в Java.
+## Правила предметной области → код
+| № | Правило | Где живёт |
+|---|---------|-----------|
+| 1 | Сеанс только на свободном и исправном месте | `Place.isFree` + проверка в `Club.openSession` |
+| 2 | Не более одного активного сеанса у клиента | `Club.activeSessionOf` |
+| 3 | Брони одного места не пересекаются | `Booking.overlaps` + проверка в `Club.book` |
+| 4 | Сломанное/в ремонте место не выдаётся | `PlaceState`, `Place.isFree` |
+| 5 | Длительность — целое число минут > 0 | `Tariff.checkedMinutes`, `Session.finish`, `ClubTime` |
+| 6 | Оплата по тарифу места и фактической длительности | `Session.cost` → `Tariff.cost` |
+| 7 | Сначала закрыть сеанс, потом выводить место из строя | `Club.registerBreakdown` + защита в `Place.markBroken` |
+| 8 | Бронь только на будущее время | проверка в `Club.book` |
 
-## ЛР5 (полиморфизм) — ветки `lab-05-cpp`, `lab-05-java`
-- интерфейс `IBookable` (маска `I*`): бронироваться умеют ПК и приставка,
-  автомат — нет (`dynamic_cast` / `instanceof` на границе);
-- множественное наследование: класс с состоянием + интерфейс;
-- раннее и позднее связывание: невиртуальный `Category()` против
-  виртуального `Describe()` (в Java — final/static против обычных методов);
-- объект поведения `IPricingPolicy` / `PricingPolicy` в `unique_ptr`
-  (поминутный, почасовой, фиксированный тарифы) — статическое и
-  динамическое конфигурирование;
-- исключения предметной области: `ClubError` (уже занято, снимать нечего),
-  `InvalidDurationError` (отрицательная длительность); в Java — семейство
-  `ClubException` и `finally`.
-
-## ЛР6 (статический полиморфизм, C++20) — ветки `lab-06-cpp`, `lab-06-java`
-- перегрузка методов: поиск по фонду клуба по названию и по инвентарному
-  номеру (`Club::Find` / `Club.find`);
-- класс `Money` (рубли + копейки): операторы `==` и `<=>` (defaulted),
-  арифметика `+`/`+=`, `*`/`*=`; в Java операторов нет — методы
-  `plus`/`times`;
-- дружественный `operator<<` для `Money` (доступ к закрытым полям);
-  `operator<<` для иерархии — через виртуальный `Describe()` печатает
-  настоящий тип; в Java — пакетный доступ как аналог friend;
-- шаблонная функция `TotalCharge<T>` с концептом `Priced`; в Java —
-  обобщённый метод `Stats<T extends Number>`;
-- шаблонный класс `BookingDesk<T>` с концептом `std::derived_from` и
-  шаблонным методом сравнения тарифов; в Java —
-  `BookingDesk<T extends BaseEquipment>`.
-
-## ЛР7 (контейнеры, алгоритмы, лямбда-функции) — ветки `lab-07-cpp`, `lab-07-java`
-- контейнеры: `vector` — фонд клуба, `list` — лист ожидания, `map` —
-  выручка по зонам, `array` + `span` — длительности сеансов (в Java:
-  `ArrayList`, `LinkedList`, `TreeMap`, массив + `subList`);
-- алгоритмы STL с лямбда-функциями: `find_if`, `sort`, `min_element`,
-  `max_element`, `any_of`, `copy_if`, `transform`, `views::filter`,
-  `views::transform`, `erase_if`, `remove` + `erase`, `copy`,
-  `accumulate` (в Java — Stream API);
-- `std::variant` + `std::visit`: оплата сеанса наличными, картой или
-  списанием долга (в Java — `sealed interface` + `record` + `switch`);
-- захват переменных по значению и по ссылке, захват `[this]`;
-- поведение в поле `std::function` / `Consumer` с подменой лямбдой;
-- обобщённая лямбда для вывода разных контейнеров.
-
-## Сборка
-C++ (команды веток — в `cpp/README.md`; начиная с ЛР6 стандарт C++20):
-```
-g++ -std=c++20 -Wall -Wextra -I cpp/include cpp/src/*.cpp -o app
-./app
-```
-Java (команды — в `java/README.md`):
-```
-javac -encoding UTF-8 -d out java/src/*.java
-java -Dstdout.encoding=UTF-8 -cp out Main
-```
-
-## Эталонные выводы
-- `console_output.txt` — вывод C++-части (в ветках лабораторных)
-- `console_output_java.txt` — вывод Java-части (в ветках лабораторных)
+## Правила работы с репозиторием
+Ветка `main` защищена: изменения только через feature-ветку и pull request.
+История: лабораторные `lab-02`…`lab-07-*` (PR #2–#13), диаграммы задания 3 —
+`course-project-diagrams` (PR #14). Реализация курсового проекта — ветка
+`course-project-java`.

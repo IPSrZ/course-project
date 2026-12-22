@@ -1,35 +1,58 @@
 #pragma once
 
-#include "computer.hpp"
+#include "club_time.hpp"
+#include "money.hpp"
 
-#include <memory>
 #include <string>
 
 namespace cyberclub {
 
-class Session {
+class Client;
+class Place;
+
+// Сеанс — период игры одного клиента на одном месте (диаграмма классов:
+// направленные ассоциации Сеанс -> Клиент и Сеанс -> Место, * — 1).
+// Ведёт сеанс от открытия до завершения; оплату считает по тарифу МЕСТА
+// (правило 6), делегируя расчёт полиморфному тарифу. Сеанс НЕ владеет
+// ни клиентом, ни местом — хранит не владеющие указатели (ассоциация).
+class Session final {
 public:
-    Session();
-    Session(int id, std::string clientName, std::weak_ptr<Computer> computer);
-    ~Session();
+    Session(int id, Client* client, Place* place, ClubTime start);
 
-    Session(const Session&) = delete;
-    Session& operator=(const Session&) = delete;
+    // Завершить(момент): момент обязан быть СТРОГО позже начала,
+    // иначе получилась бы нулевая/отрицательная длительность (правило 5).
+    void Finish(ClubTime moment);
 
-    bool start();
-    bool addTime(int minutes);
-    bool end();
-    void printStatus() const;
+    // Длительность() {query}: целое число минут, больше нуля (правило 5).
+    [[nodiscard]] int DurationMinutes() const;
 
-    [[nodiscard]] int id() const;
-    [[nodiscard]] bool isActive() const;
+    // Стоимость() {query}: сеанс не знает, поминутный тариф у места или
+    // почасовой, — вызывает виртуальный Cost тарифа (полиморфизм).
+    [[nodiscard]] Money Cost() const;
+
+    void MarkPaid();
+
+    [[nodiscard]] bool IsActive() const;
+    [[nodiscard]] bool IsPaid() const;
+    [[nodiscard]] int Id() const;
+    // Ассоциации не владеющие: клиент и место принадлежат клубу, сеанс
+    // лишь хранит ссылки на них (указатели НЕ const — клуб через сеанс
+    // принимает оплату и освобождает место).
+    [[nodiscard]] Client* GetClient() const;
+    [[nodiscard]] Place* GetPlace() const;
+    [[nodiscard]] const ClubTime& Start() const;
+    [[nodiscard]] const ClubTime& End() const;
 
 private:
     int m_id;
-    std::string m_clientName;
-    std::weak_ptr<Computer> m_computer;  // aggregation: observe, do not own
-    bool m_isActive;
-    int m_minutes;
+    Client* m_client;  // ассоциация * — 1: не владеет (клиент живёт в клубе)
+    Place* m_place;    // ассоциация * — 1: не владеет (место живёт в клубе)
+    ClubTime m_start;        // начало {readOnly}
+    ClubTime m_end{};        // конец: заполняется при завершении
+    bool m_active{ true };
+    bool m_paid{ false };    // неоплаченный завершённый сеанс = долг
 };
+
+[[nodiscard]] std::string ToString(const Session& session);
 
 }  // namespace cyberclub

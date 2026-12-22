@@ -4,26 +4,18 @@
 
 namespace cyberclub {
 
-class Hardware {
+// Периферия места: монитор, клавиатура, мышь, наушники. Из описания
+// предметной области: «место — это игровой компьютер вместе с периферией».
+// Часть композиции «Место -> Периферия, 1 — 1..*»: создаётся для
+// конкретного места и отдельно от него не существует.
+class Hardware final {
 public:
-    Hardware();
     explicit Hardware(std::string model);
-    ~Hardware();
 
-    Hardware(const Hardware&) = delete;
-    Hardware& operator=(const Hardware&) = delete;
-
-    void inspect() const;
-    bool markBroken(const std::string& reason);
-    bool markFixed();
-
-    [[nodiscard]] bool isBroken() const;
-    [[nodiscard]] const std::string& model() const;
+    [[nodiscard]] const std::string& Model() const;
 
 private:
     std::string m_model;
-    bool m_isBroken;
-    std::string m_lastReason;
 };
 
 }  // namespace cyberclub

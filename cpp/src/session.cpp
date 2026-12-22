@@ -1,93 +1,87 @@
 #include "session.hpp"
 
-#include <iostream>
+#include "client.hpp"
+#include "club_error.hpp"
+#include "place.hpp"
+#include "tariff.hpp"
+
+#include <sstream>
+#include <string>
 
 namespace cyberclub {
 
-Session::Session()
-    : m_id(0), m_clientName("guest"), m_computer(), m_isActive(false), m_minutes(0) {
-    std::cout << "[ctor] Session created: id=" << m_id << "\n";
+Session::Session(int id, Client* client, Place* place, ClubTime start)
+    : m_id{ id }, m_client{ client }, m_place{ place }, m_start{ start } {
 }
 
-Session::Session(int id, std::string clientName, std::weak_ptr<Computer> computer)
-    : m_id(id),
-      m_clientName(std::move(clientName)),
-      m_computer(std::move(computer)),
-      m_isActive(false),
-      m_minutes(0) {
-    std::cout << "[ctor] Session created: id=" << m_id << " client=" << m_clientName << "\n";
+void Session::Finish(ClubTime moment) {
+    if (!m_active) {
+        throw ClubError{ "сеанс №" + std::to_string(m_id) + " уже завершён" };
+    }
+    if (!moment.IsAfter(m_start)) {  // строго позже: длительность > 0 (правило 5)
+        throw InvalidDurationError{ moment.Minus(m_start) };
+    }
+    m_end = moment;
+    m_active = false;
 }
 
-Session::~Session() {
-    std::cout << "[dtor] Session destroyed: id=" << m_id
-              << " (computer is NOT owned / NOT deleted)\n";
+int Session::DurationMinutes() const {
+    if (m_active) {
+        throw ClubError{ "сеанс №" + std::to_string(m_id)
+                         + " ещё идёт — длительность не зафиксирована" };
+    }
+    return m_end.Minus(m_start);
 }
 
-bool Session::start() {
-    std::shared_ptr<Computer> computer = m_computer.lock();
-    if (!computer) {
-        std::cout << "  [rule] no computer attached (or already destroyed)\n";
-        return false;
-    }
-    if (computer->isBroken()) {
-        std::cout << "  [rule] computer broken, refuse start\n";
-        return false;
-    }
-    if (m_isActive) {
-        std::cout << "  [rule] session already active\n";
-        return false;
-    }
-    if (!computer->isOn()) {
-        if (!computer->powerOn()) {
-            return false;
-        }
-    }
-    m_isActive = true;
-    m_minutes = 0;
-    std::cout << "  session " << m_id << " started for " << m_clientName << "\n";
-    return true;
+Money Session::Cost() const {
+    // Полиморфный вызов: сеанс не знает, поминутный тариф или почасовой.
+    return m_place->GetTariff()->Cost(DurationMinutes());
 }
 
-bool Session::addTime(int minutes) {
-    if (!m_isActive) {
-        std::cout << "  [rule] session not active\n";
-        return false;
+void Session::MarkPaid() {
+    if (m_paid) {
+        throw ClubError{ "сеанс №" + std::to_string(m_id) + " уже оплачен" };
     }
-    if (minutes <= 0) {
-        std::cout << "  [rule] minutes must be > 0\n";
-        return false;
-    }
-    m_minutes += minutes;
-    std::cout << "  added " << minutes << " min, total " << m_minutes << "\n";
-    return true;
+    m_paid = true;
 }
 
-bool Session::end() {
-    if (!m_isActive) {
-        std::cout << "  [rule] session not active\n";
-        return false;
-    }
-    m_isActive = false;
-    std::cout << "  session " << m_id << " ended, minutes=" << m_minutes << "\n";
-    return true;
+bool Session::IsActive() const {
+    return m_active;
 }
 
-void Session::printStatus() const {
-    std::cout << "Session #" << m_id << " client=" << m_clientName
-              << (m_isActive ? " ACTIVE" : " idle") << " minutes=" << m_minutes << "\n";
-    if (std::shared_ptr<Computer> computer = m_computer.lock()) {
-        std::cout << "  uses computer: " << computer->name() << "\n";
-    } else {
-        std::cout << "  no computer (expired or empty weak_ptr)\n";
-    }
+bool Session::IsPaid() const {
+    return m_paid;
 }
 
-int Session::id() const {
+int Session::Id() const {
     return m_id;
 }
 
-bool Session::isActive() const {
-    return m_isActive;
+Client* Session::GetClient() const {
+    return m_client;
+}
+
+Place* Session::GetPlace() const {
+    return m_place;
+}
+
+const ClubTime& Session::Start() const {
+    return m_start;
+}
+
+const ClubTime& Session::End() const {
+    return m_end;
+}
+
+std::string ToString(const Session& session) {
+    std::ostringstream os;
+    os << "Сеанс №" << session.Id() << ": " << session.GetClient()->Name()
+       << " на месте №" << session.GetPlace()->Number() << ", "
+       << ToString(session.Start()) << ".."
+       << (session.IsActive() ? std::string{ "…" } : ToString(session.End()))
+       << (session.IsActive() ? " — активен"
+                              : session.IsPaid() ? " — оплачен" : " — НЕ оплачен (долг)");
+    return os.str();
 }
 
 }  // namespace cyberclub
